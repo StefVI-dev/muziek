@@ -1340,47 +1340,268 @@
     }
 
     /* =========================================================================
-       8. YOUTUBE A-B LOOPER & AUDIO-MEMO'S
+       8. YOUTUBE OEFENSPELER (MET ECHTE IFRAME API & A-B LOOPER)
        ========================================================================= */
     function extractYouTubeId(url) {
       if (!url) return null;
-      const m = url.trim().match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/) || url.trim().match(/^([a-zA-Z0-9_-]{11})$/);
-      return m ? m[1] : null;
+      const trimmed = url.trim();
+      const patterns = [
+        /(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+        /[?&]v=([a-zA-Z0-9_-]{11})/,
+        /^([a-zA-Z0-9_-]{11})$/
+      ];
+      for (const re of patterns) {
+        const m = trimmed.match(re);
+        if (m && m[1]) return m[1];
+      }
+      return null;
     }
+
     function sbSearchYouTubeExternal() {
       const s = sbGetActiveSong();
       window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${s?.artist || ''} ${s?.title || ''}`.trim())}`, '_blank');
     }
+
     function sbUpdateYouTubeUrl(url) {
-      sbUpdateField('youtubeUrl', (url || '').trim());
-      sbLoadYouTubeFromSong(url);
+      const clean = (url || '').trim();
+      const inputEl = document.getElementById('sbYoutubeInput');
+      if (inputEl) inputEl.value = clean;
+      sbUpdateField('youtubeUrl', clean);
+      sbLoadYouTubeFromSong(clean);
     }
-    function sbLoadYouTubeFromSong(url) {
-      const vid = extractYouTubeId(url);
-      const ph = document.getElementById('ytPlaceholder');
-      const fr = document.getElementById('ytPlayerFrame');
-      if (!vid) { ph.classList.remove('hidden'); fr.classList.add('hidden'); return; }
-      ph.classList.add('hidden'); fr.classList.remove('hidden');
-      fr.innerHTML = `<iframe class="w-full h-full border-0" src="https://www.youtube-nocookie.com/embed/${vid}?rel=0&modestbranding=1&playsinline=1" allowfullscreen></iframe>`;
+
+    function renderFallbackYouTubeEmbed(vidId, reason = '') {
+      const frame = document.getElementById('ytPlayerFrame');
+      if (!frame) return;
+      state.ytReady = false;
+      const isSandboxed = window.location.origin === 'null' || window.location.protocol === 'about:' || window.location.protocol === 'blob:';
+      const originParam = (!isSandboxed && window.location.origin.startsWith('http'))
+        ? `&origin=${encodeURIComponent(window.location.origin)}`
+        : '';
+      frame.innerHTML = `
+        <div class="w-full h-full flex flex-col bg-studio-950">
+          <iframe
+            class="w-full flex-1 border-0"
+            src="https://www.youtube-nocookie.com/embed/${vidId}?rel=0&modestbranding=1&playsinline=1${originParam}"
+            title="YouTube oefenspeler"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+          <div class="px-3 py-1.5 bg-studio-900 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span class="truncate">${escapeHtml(reason || 'Embed-modus actief.')}</span>
+            <a href="https://www.youtube.com/watch?v=${vidId}" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:text-indigo-200 font-semibold shrink-0">Open op YouTube ↗</a>
+          </div>
+        </div>
+      `;
     }
+
+    function loadYouTubeApiScript() {
+      if (window.YT && window.YT.Player) return Promise.resolve(true);
+      if (window.location.protocol === 'file:') return Promise.resolve(false);
+      return new Promise(resolve => {
+        const existing = document.getElementById('yt-iframe-api');
+        if (existing) {
+          let ticks = 0;
+          const check = setInterval(() => {
+            ticks++;
+            if (window.YT && window.YT.Player) { clearInterval(check); resolve(true); }
+            else if (ticks > 35) { clearInterval(check); resolve(false); }
+          }, 150);
+          return;
+        }
+        const prevReady = window.onYouTubeIframeAPIReady;
+        let done = false;
+        const finish = (ok) => { if (done) return; done = true; resolve(ok); };
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof prevReady === 'function') { try { prevReady(); } catch (e) {} }
+          finish(true);
+        };
+        const tag = document.createElement('script');
+        tag.id = 'yt-iframe-api';
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.onerror = () => finish(false);
+        document.head.appendChild(tag);
+        setTimeout(() => finish(Boolean(window.YT && window.YT.Player)), 5000);
+      });
+    }
+
+    async function sbLoadYouTubeFromSong(url) {
+      const vidId = extractYouTubeId(url);
+      const placeholder = document.getElementById('ytPlaceholder');
+      const frame = document.getElementById('ytPlayerFrame');
+
+      if (!vidId) {
+        placeholder.classList.remove('hidden');
+        frame.classList.add('hidden');
+        if (state.ytPlayer && state.ytReady) {
+          try { state.ytPlayer.stopVideo(); } catch (e) {}
+        }
+        return;
+      }
+
+      placeholder.classList.add('hidden');
+      frame.classList.remove('hidden');
+
+      const isSandboxed = window.location.origin === 'null' || window.location.protocol === 'about:' || window.location.protocol === 'blob:';
+      if (isSandboxed || window.location.protocol === 'file:') {
+        renderFallbackYouTubeEmbed(vidId, 'Open via GitHub Pages om A-B looping te gebruiken.');
+        return;
+      }
+
+      const apiLoaded = await loadYouTubeApiScript();
+      if (!apiLoaded || !window.YT || !window.YT.Player) {
+        renderFallbackYouTubeEmbed(vidId, 'Directe embed-speler geladen');
+        return;
+      }
+
+      if (state.ytPlayer && typeof state.ytPlayer.cueVideoById === 'function') {
+        try {
+          state.ytPlayer.cueVideoById(vidId);
+          return;
+        } catch (e) {
+          console.warn('Nieuwe YouTube-speler wordt aangemaakt:', e);
+        }
+      }
+
+      state.ytReady = false;
+      frame.innerHTML = '<div id="ytPlayerMount" class="w-full h-full"></div>';
+      try {
+        const hostOrigin = (window.location.origin && window.location.origin.startsWith('http'))
+          ? window.location.origin
+          : undefined;
+        state.ytPlayer = new YT.Player('ytPlayerMount', {
+          videoId: vidId,
+          width: '100%',
+          height: '100%',
+          host: 'https://www.youtube-nocookie.com',
+          playerVars: {
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            ...(hostOrigin ? { origin: hostOrigin } : {})
+          },
+          events: {
+            onReady: () => { state.ytReady = true; },
+            onError: (ev) => {
+              const code = ev?.data;
+              if (code === 150 || code === 101 || code === 153 || code === 2) {
+                renderFallbackYouTubeEmbed(vidId, 'Video staat embedden beperkt toe.');
+              }
+            }
+          }
+        });
+      } catch (err) {
+        renderFallbackYouTubeEmbed(vidId, 'Fallback embed geladen');
+      }
+    }
+
     function formatTimeSec(sec) {
-      if (sec === null || isNaN(sec)) return '--:--';
+      if (sec === null || sec === undefined || isNaN(sec)) return '--:--';
       const s = Math.max(0, Math.floor(sec));
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     }
-    function ytResetLoopState() { state.ytLoopA = null; state.ytLoopB = null; state.ytLoopActive = false; clearInterval(state.ytLoopTimer); ytUpdateLoopUI(); }
+
+    function ytResetLoopState() {
+      state.ytLoopA = null;
+      state.ytLoopB = null;
+      state.ytLoopActive = false;
+      clearInterval(state.ytLoopTimer);
+      ytUpdateLoopUI();
+    }
+
     function ytUpdateLoopUI() {
       document.getElementById('ytLabelA').textContent = formatTimeSec(state.ytLoopA);
       document.getElementById('ytLabelB').textContent = formatTimeSec(state.ytLoopB);
-      const b = document.getElementById('ytLoopToggleBtn');
-      b.textContent = state.ytLoopActive ? 'Loop: AAN' : 'Loop: Uit';
+      const btn = document.getElementById('ytLoopToggleBtn');
+      if (state.ytLoopActive) {
+        btn.textContent = 'Loop: AAN';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 border border-indigo-400 text-white text-xs font-bold transition cursor-pointer';
+      } else {
+        btn.textContent = 'Loop: Uit';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-studio-800 border border-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer';
+      }
     }
-    function ytSetPoint() { showToast('A-B loop werkt live zodra de YouTube API actief is op een eigen URL.', 'info'); }
-    function ytNudge() {}
-    function ytToggleLoop() { state.ytLoopActive = !state.ytLoopActive; ytUpdateLoopUI(); }
-    function ytSaveLoopToRiff() { if (state.ytLoopA !== null && state.ytLoopB !== null) sbAddRiff('Opgeslagen Loop', state.ytLoopA, state.ytLoopB); }
-    function ytJumpToSavedLoop() {}
+
+    function ytSetPoint(point) {
+      if (!state.ytPlayer || !state.ytReady) {
+        showToast('Laad eerst een YouTube-video (en speel hem even af).', 'info');
+        return;
+      }
+      const t = state.ytPlayer.getCurrentTime();
+      if (point === 'A') {
+        state.ytLoopA = t;
+        if (state.ytLoopB !== null && state.ytLoopB <= t) state.ytLoopB = null;
+      } else {
+        state.ytLoopB = t;
+        if (state.ytLoopA !== null && state.ytLoopB > state.ytLoopA) {
+          state.ytLoopActive = true;
+          ytStartLoopWatcher();
+        }
+      }
+      ytUpdateLoopUI();
+    }
+
+    function ytNudge(point, delta) {
+      if (point === 'A' && state.ytLoopA !== null) state.ytLoopA = Math.max(0, state.ytLoopA + delta);
+      if (point === 'B' && state.ytLoopB !== null) state.ytLoopB = Math.max(0, state.ytLoopB + delta);
+      ytUpdateLoopUI();
+    }
+
+    function ytToggleLoop() {
+      if (state.ytLoopA === null || state.ytLoopB === null || state.ytLoopB <= state.ytLoopA) {
+        showToast('Zet eerst punt A en daarna punt B in de video.', 'info');
+        return;
+      }
+      state.ytLoopActive = !state.ytLoopActive;
+      if (state.ytLoopActive) {
+        state.ytPlayer.seekTo(state.ytLoopA, true);
+        state.ytPlayer.playVideo();
+        ytStartLoopWatcher();
+      } else {
+        clearInterval(state.ytLoopTimer);
+      }
+      ytUpdateLoopUI();
+    }
+
+    function ytStartLoopWatcher() {
+      clearInterval(state.ytLoopTimer);
+      state.ytLoopTimer = setInterval(() => {
+        if (!state.ytLoopActive || !state.ytPlayer || !state.ytReady) return;
+        const t = state.ytPlayer.getCurrentTime();
+        if (state.ytLoopB !== null && t >= state.ytLoopB) {
+          state.ytPlayer.seekTo(state.ytLoopA, true);
+        }
+      }, 150);
+    }
+
+    function ytSaveLoopToRiff() {
+      if (state.ytLoopA === null || state.ytLoopB === null) {
+        showToast('Zet eerst punt A en B voordat je een loop bewaart.', 'info');
+        return;
+      }
+      sbAddRiff(`Loop (${formatTimeSec(state.ytLoopA)}–${formatTimeSec(state.ytLoopB)})`, state.ytLoopA, state.ytLoopB);
+      showToast('Loop gekoppeld als nieuw riff-kaartje!', 'success');
+    }
+
+    function ytJumpToSavedLoop(a, b) {
+      if (!state.ytPlayer || !state.ytReady) {
+        showToast('Laad eerst de YouTube-video van dit liedje.', 'info');
+        return;
+      }
+      state.ytLoopA = a;
+      state.ytLoopB = b;
+      state.ytLoopActive = true;
+      ytUpdateLoopUI();
+      state.ytPlayer.seekTo(a, true);
+      state.ytPlayer.playVideo();
+      ytStartLoopWatcher();
+    }
+
     function ytSetSpeed(rate) {
+      if (state.ytPlayer && state.ytReady) {
+        state.ytPlayer.setPlaybackRate(rate);
+      }
       [0.5, 0.75, 1].forEach(r => {
         const b = document.getElementById(`ytSpd-${r}`);
         if (b) b.className = r === rate ? 'yt-spd-btn px-2 py-1 rounded bg-indigo-600 text-[11px] font-bold text-white cursor-pointer' : 'yt-spd-btn px-2 py-1 rounded bg-studio-800 text-[11px] font-semibold text-slate-300 cursor-pointer';
