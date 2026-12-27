@@ -753,7 +753,7 @@
 
                   <!-- Link invoeren -->
                   <div class="flex gap-2">
-                    <input id="sbYoutubeInput" type="text" onchange="sbUpdateYouTubeUrl(this.value)" placeholder="Plak YouTube-link (bijv. youtu.be/...)" class="flex-1 bg-studio-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input id="sbYoutubeInput" type="text" onchange="sbUpdateYouTubeUrl(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();sbUpdateYouTubeUrl(this.value);}" placeholder="Plak YouTube-link (bijv. youtu.be/...)" class="flex-1 bg-studio-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                     <button onclick="sbUpdateYouTubeUrl(document.getElementById('sbYoutubeInput').value)" class="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-xs font-semibold text-white transition cursor-pointer">
                       Laad
                     </button>
@@ -2606,15 +2606,24 @@
     /* ----- 9F. YOUTUBE OEFENSPELER & A-B LOOPER ----- */
     function extractYouTubeId(url) {
       if (!url) return null;
-      const trimmed = url.trim();
+      const raw = String(url).trim();
+      const candidates = [raw];
+      try {
+        const decoded = decodeURIComponent(raw);
+        if (decoded !== raw) candidates.push(decoded);
+      } catch (e) {}
+
       const patterns = [
-        /(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-        /[?&]v=([a-zA-Z0-9_-]{11})/,
+        /(?:youtube(?:-nocookie)?\.com\/(?:watch\?[^"'\s]*?[?&]v=|watch\?v=|embed\/|v\/|e\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i,
+        /[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
         /^([a-zA-Z0-9_-]{11})$/
       ];
-      for (const re of patterns) {
-        const m = trimmed.match(re);
-        if (m && m[1]) return m[1];
+
+      for (const text of candidates) {
+        for (const re of patterns) {
+          const m = text.match(re);
+          if (m && m[1]) return m[1];
+        }
       }
       return null;
     }
@@ -2704,7 +2713,12 @@
         placeholder.classList.remove('hidden');
         frame.classList.add('hidden');
         if (url && url.trim()) {
-          showToast('Herkenbare YouTube-link niet gevonden. Controleer de URL.', 'info');
+          const lower = url.toLowerCase();
+          if (lower.includes('results?search_query') || lower.includes('playlist?list=')) {
+            showToast('Open eerst een specifieke video op YouTube (geen zoekpagina of afspeellijst) en kopieer die link.', 'info');
+          } else {
+            showToast('Herkenbare YouTube-link niet gevonden. Gebruik een directe videolink (youtube.com/watch?v=... of youtu.be/...).', 'info');
+          }
         }
         if (sbState.ytPlayer && sbState.ytReady) {
           try { sbState.ytPlayer.stopVideo(); } catch (e) {}
