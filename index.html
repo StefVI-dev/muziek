@@ -181,6 +181,9 @@
     let meezangFontSize = 16;
     let overviewStatusFilter = 'Alle';
     let overviewSort = 'title'; // 'title' | 'artist' | 'status'
+    let overviewSearch = '';
+    let overviewPage = 1;
+    const OVERVIEW_PAGE_SIZE = 20;
     let lastRandomId = null;
 
     // YouTube state
@@ -455,10 +458,10 @@
         ? `&origin=${encodeURIComponent(window.location.origin)}`
         : '';
       return `
-        <div class="aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-800">
+        <div class="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-800">
           <div id="sbYtPlayerHost" class="w-full h-full"></div>
           <iframe id="sbYtFallback"
-            class="hidden w-full h-full"
+            class="absolute inset-0 w-full h-full"
             src="https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0&modestbranding=1${origin}"
             title="YouTube video speler"
             frameborder="0"
@@ -474,43 +477,37 @@
       const host = document.getElementById('sbYtPlayerHost');
       const fallback = document.getElementById('sbYtFallback');
       if (!id || !host) return;
-      if (!ytApiReady || !window.YT?.Player) {
+      if (!ytApiReady && !(window.YT && window.YT.Player)) {
         if (fallback) fallback.classList.remove('hidden');
         return;
       }
+      ytApiReady = true;
       try {
         if (ytPlayer && typeof ytPlayer.destroy === 'function') ytPlayer.destroy();
       } catch (e) {}
-      ytPlayer = new YT.Player('sbYtPlayerHost', {
-        videoId: id,
-        playerVars: { rel: 0, modestbranding: 1, enablejsapi: 1 },
-        events: {
-          onReady: () => {
-            if (fallback) fallback.classList.add('hidden');
+      try {
+        ytPlayer = new YT.Player('sbYtPlayerHost', {
+          videoId: id,
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            rel: 0,
+            modestbranding: 1,
+            enablejsapi: 1,
+            origin: (window.location.origin && window.location.origin.startsWith('http')) ? window.location.origin : undefined
           },
-          onError: () => {
-            if (fallback) fallback.classList.remove('hidden');
+          events: {
+            onReady: () => {
+              if (fallback) fallback.classList.add('hidden');
+            },
+            onError: () => {
+              if (fallback) fallback.classList.remove('hidden');
+              showToast('YouTube blokkeert deze embed. Gebruik "Open in YouTube ↗".');
+            }
           }
-        }
-      });
-    }
-
-    function sbOnYouTubeUrlInput(val) {
-      sbUpdateField('youtubeUrl', val);
-      const id = sbExtractYouTubeId(val);
-      const link = document.getElementById('sbYtOpenLink');
-      if (link) {
-        if (id) {
-          link.href = `https://www.youtube.com/watch?v=${id}`;
-          link.classList.remove('hidden');
-        } else {
-          link.classList.add('hidden');
-        }
-      }
-      const embedBox = document.getElementById('sbYtEmbedBox');
-      if (embedBox) {
-        embedBox.innerHTML = sbRenderYouTubeEmbed(val);
-        sbInitYouTubePlayer();
+        });
+      } catch (e) {
+        if (fallback) fallback.classList.remove('hidden');
       }
     }
 
@@ -526,7 +523,8 @@
         if (inp) inp.value = sec;
         showToast(`Loop-punt ${which} gezet op ${sec}s`);
       } else {
-        showToast('Start eerst de video (of vul het aantal seconden handmatig in)');
+        sbInitYouTubePlayer();
+        showToast('YouTube API nog niet klaar (of geopend via file://). Vul seconden handmatig in of open via https://');
       }
     }
 
@@ -798,17 +796,32 @@
       if (overviewStatusFilter !== 'Alle') {
         list = list.filter(s => (s.status || 'Uitzoeken') === overviewStatusFilter);
       }
+      const q = (overviewSearch || '').toLowerCase().trim();
+      if (q) {
+        list = list.filter(s =>
+          (s.title || '').toLowerCase().includes(q) || (s.artist || '').toLowerCase().includes(q)
+        );
+      }
       list.sort((a, b) => String(a[overviewSort] || '').localeCompare(String(b[overviewSort] || ''), 'nl'));
+
+      const totalPages = Math.max(1, Math.ceil(list.length / OVERVIEW_PAGE_SIZE));
+      if (overviewPage > totalPages) overviewPage = totalPages;
+      if (overviewPage < 1) overviewPage = 1;
+      const start = (overviewPage - 1) * OVERVIEW_PAGE_SIZE;
+      const pageItems = list.slice(start, start + OVERVIEW_PAGE_SIZE);
 
       box.innerHTML = `
         <div class="max-w-5xl mx-auto space-y-4">
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-white">Overzichtstabel (${list.length} liedjes)</h2>
-              <p class="text-xs text-slate-400">Filter op status en sorteer op titel, artiest of status.</p>
+              <p class="text-xs text-slate-400">Zoek, filter op status en sorteer op titel, artiest of status.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <select onchange="overviewStatusFilter=this.value; sbRenderOverview()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+              <input type="text" value="${escapeAttr(overviewSearch)}" oninput="overviewSearch=this.value; overviewPage=1; sbRenderOverview()"
+                placeholder="Zoek titel of artiest..."
+                class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+              <select onchange="overviewStatusFilter=this.value; overviewPage=1; sbRenderOverview()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
                 ${['Alle', 'Uitzoeken', 'Oefenen', 'In de vingers'].map(st => `<option value="${st}" ${overviewStatusFilter===st?'selected':''}>Status: ${st}</option>`).join('')}
               </select>
               <select onchange="overviewSort=this.value; sbRenderOverview()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
@@ -832,7 +845,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-800/80">
-                ${list.map(s => `
+                ${pageItems.length ? pageItems.map(s => `
                   <tr class="hover:bg-slate-800/40">
                     <td class="px-4 py-3 font-semibold text-white">${escapeHtml(s.title)}</td>
                     <td class="px-4 py-3 text-slate-300">${escapeHtml(s.artist || '—')}</td>
@@ -843,10 +856,22 @@
                       <button onclick="sbSelectSong('${s.id}')" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold cursor-pointer">Open</button>
                     </td>
                   </tr>
-                `).join('')}
+                `).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Geen liedjes gevonden.</td></tr>`}
               </tbody>
             </table>
           </div>
+
+          ${totalPages > 1 ? `
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>Pagina <strong class="text-white">${overviewPage}</strong> van ${totalPages}</span>
+              <div class="flex items-center gap-2">
+                <button onclick="overviewPage=Math.max(1, overviewPage-1); sbRenderOverview()" ${overviewPage<=1?'disabled':''}
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-semibold cursor-pointer">← Vorige</button>
+                <button onclick="overviewPage=Math.min(${totalPages}, overviewPage+1); sbRenderOverview()" ${overviewPage>=totalPages?'disabled':''}
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 font-semibold cursor-pointer">Volgende →</button>
+              </div>
+            </div>
+          ` : ''}
         </div>
       `;
     }
