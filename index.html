@@ -598,6 +598,102 @@
       sbRenderSections();
     }
 
+    function sbUpdateSection(idx, field, val) {
+      const song = sbGetActiveSong();
+      const sec = song?.sections?.[idx];
+      if (!sec) return;
+      sec[field] = val;
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      if (field === 'measures') {
+        const prev = document.getElementById(`sbMeasurePreview-${idx}`);
+        if (prev) prev.innerHTML = renderMeasuresLine(val, getEffectiveKey(song));
+      }
+    }
+
+    function sbAddSection() {
+      const song = sbGetActiveSong();
+      if (!song) return;
+      song.sections.push({
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: `Onderdeel ${song.sections.length + 1}`,
+        measures: '1 | 4 | 5 | 1',
+        lyrics: ''
+      });
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+    }
+
+    function sbAddInstrumentalSection() {
+      const song = sbGetActiveSong();
+      if (!song) return;
+      song.sections.push({
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: 'Solo / Intermezzo',
+        measures: '1 | 5 | 6m | 4',
+        lyrics: '',
+        isInstrumental: true
+      });
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+      showToast('Solo / Intermezzo toegevoegd.', 'success');
+    }
+
+    // Zet het snelle [Onderdeel]-akkoordenschema over naar de tekst-onderdelen (met % voor herhaling)
+    function sbApplyQuickSchema() {
+      const song = sbGetActiveSong();
+      if (!song) return;
+      const raw = (song.quickSchema || '').replace(/\r\n/g, '\n').trim();
+      if (!raw) return showToast('Vul eerst een [Onderdeel]-schema in.', 'info');
+
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      const seenByBase = {};
+      let lastMeasures = '';
+
+      lines.forEach(line => {
+        const m = line.match(/^\[([^\]]+)\]\s*(.*)$/);
+        if (!m) return;
+        const name = m[1].trim();
+        let measures = m[2].trim();
+        const baseName = name.toLowerCase().replace(/\s*\d+$/, '').trim();
+
+        if (measures === '%') {
+          measures = seenByBase[baseName] || lastMeasures || '';
+        }
+        if (measures) {
+          lastMeasures = measures;
+          if (!seenByBase[baseName]) seenByBase[baseName] = measures;
+        }
+        parsed.push({ name, measures });
+      });
+
+      if (!parsed.length) return showToast('Geen [Onderdeel]-regels herkend.', 'info');
+
+      let matched = 0;
+      parsed.forEach((p, idx) => {
+        const target = song.sections.find(s => (s.name || '').trim().toLowerCase() === p.name.toLowerCase()) || song.sections[idx];
+        if (target) {
+          if (p.measures) target.measures = p.measures;
+          matched++;
+        } else {
+          song.sections.push({
+            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: p.name,
+            measures: p.measures || '1 | 4 | 5 | 1',
+            lyrics: ''
+          });
+        }
+      });
+
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+      showToast(`Schema toegepast (${matched} bestaande onderdelen bijgewerkt, tekst behouden).`, 'success');
+    }
+
     // =====================================================
     // 7. CONTROLEER & SPLITS IMPORT MODAL
     // =====================================================
@@ -800,6 +896,38 @@
               </div>
             ` : ''}
           </div>
+        </div>
+
+        <!-- Snel [Onderdeel]-akkoordenschema -->
+        <div class="sb-edit-only bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Snel akkoordenschema ([Onderdeel] met %)</h2>
+              <p class="text-[11px] text-slate-400">Typ bv. <code>[Verse 1] 1 | 5 | 6m | 4</code> en <code>[Verse 2] %</code>. Je tekst blijft bewaard bij het overzetten.</p>
+            </div>
+            <button onclick="sbApplyQuickSchema()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">
+              Zet over naar onderdelen
+            </button>
+          </div>
+          <textarea rows="3" oninput="sbUpdateSongField('quickSchema', this.value)" placeholder="[Verse 1] 1 | 5 | 6m | 4&#10;[Chorus] 4 | 5 | 1 | %&#10;[Verse 2] %" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">${escapeHtml(song.quickSchema || '')}</textarea>
+        </div>
+
+        <!-- Actiebalk: Opbouw, Maten & Songtekst -->
+        <div class="sb-edit-only flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="openImportModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+              ↓ Tekst importeren (Controleer &amp; Splits)
+            </button>
+            <button onclick="sbAddSection()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold cursor-pointer">
+              + Onderdeel
+            </button>
+            <button onclick="sbAddInstrumentalSection()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 text-xs font-semibold cursor-pointer">
+              + Solo / Intermezzo
+            </button>
+          </div>
+          <button id="btnPlayFull" onclick="sbTogglePlayFullSong()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold cursor-pointer">
+            ${state.playingFullSong ? '■ Stop lied' : '▶ Speel heel lied'}
+          </button>
         </div>
 
         <!-- Onderdelen -->
