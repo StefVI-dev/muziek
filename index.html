@@ -328,7 +328,7 @@
     const MAJOR_SCALE_OFFSETS = [0, 2, 4, 5, 7, 9, 11];
 
     // =========================================================================
-    // INIT & OPSLAG
+    // INIT & OPSLAG (met volledig herstel van oude formaten)
     // =========================================================================
     function init() {
       const keySel = document.getElementById('fKey');
@@ -352,7 +352,6 @@
           ytUrl: '',
           lastModified: Date.now()
         }));
-        saveLocalSongs();
       }
 
       activeSongId = songs[0].id;
@@ -362,49 +361,82 @@
     }
 
     function normalizeSong(s) {
-      const song = {
-        id: s?.id || ('song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-        title: s?.title || 'Zonder titel',
-        artist: s?.artist || '',
-        status: s?.status || 'Uitzoeken',
-        key: s?.key || 'C',
-        bpm: Number(s?.bpm) || 100,
-        timeSig: s?.timeSig || '4/4',
-        capo: Number(s?.capo) || 0,
-        transpose: Number(s?.transpose) || 0,
-        schema: typeof s?.schema === 'string' ? s.schema : '',
-        lyrics: typeof s?.lyrics === 'string' ? s.lyrics : '',
-        riffs: typeof s?.riffs === 'string' ? s.riffs : '',
-        ytUrl: typeof s?.ytUrl === 'string' ? s.ytUrl : '',
-        lastModified: Number(s?.lastModified) || Date.now()
-      };
+      if (!s || typeof s !== 'object') return null;
 
-      // Herstel oude sections uit eerdere versies / Google Drive
-      if (Array.isArray(s?.sections) && s.sections.length) {
-        if (!song.schema) {
-          song.schema = s.sections
-            .map(sec => `[${sec.name || 'Onderdeel'}]\n${sec.chords || sec.schema || ''}`.trim())
+      // Vang alle mogelijke veldnamen uit eerdere versies op
+      const rawYt = s.ytUrl || s.youtubeUrl || s.youtube || s.yt || s.videoUrl || s.ytLink || '';
+      let rawSchema = typeof s.schema === 'string' ? s.schema
+        : (typeof s.chords === 'string' ? s.chords
+        : (typeof s.chordSchema === 'string' ? s.chordSchema
+        : (typeof s.progression === 'string' ? s.progression : '')));
+      let rawLyrics = typeof s.lyrics === 'string' ? s.lyrics
+        : (typeof s.fullLyrics === 'string' ? s.fullLyrics
+        : (typeof s.text === 'string' ? s.text : ''));
+      const rawRiffs = typeof s.riffs === 'string' ? s.riffs
+        : (typeof s.melody === 'string' ? s.melody
+        : (typeof s.notes === 'string' ? s.notes : ''));
+
+      // Herstel uit oude sections-array als schema/lyrics nog leeg zijn
+      const secs = Array.isArray(s.sections) ? s.sections : (Array.isArray(s.blocks) ? s.blocks : []);
+      if (secs.length) {
+        if (!rawSchema.trim()) {
+          const fromSec = secs
+            .map(sec => {
+              const name = sec.name || sec.label || sec.title || 'Onderdeel';
+              const c = sec.chords || sec.schema || sec.progression || '';
+              return c ? `[${name}]\n${c}`.trim() : '';
+            })
+            .filter(Boolean)
             .join('\n\n');
+          if (fromSec) rawSchema = fromSec;
         }
-        if (!song.lyrics) {
-          song.lyrics = s.sections
-            .map(sec => `[${sec.name || 'Onderdeel'}]\n${sec.lyrics || sec.text || ''}`.trim())
+        if (!rawLyrics.trim()) {
+          const fromSecL = secs
+            .map(sec => {
+              const name = sec.name || sec.label || sec.title || 'Onderdeel';
+              const l = sec.lyrics || sec.text || '';
+              return l ? `[${name}]\n${l}`.trim() : '';
+            })
+            .filter(Boolean)
             .join('\n\n');
+          if (fromSecL) rawLyrics = fromSecL;
         }
       }
-      return song;
+
+      return {
+        ...s, // behoud onbekende oude velden zodat niets ooit verloren gaat!
+        id: s.id || ('song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        title: s.title || s.name || 'Zonder titel',
+        artist: s.artist || '',
+        status: s.status || 'Uitzoeken',
+        key: s.key || 'C',
+        bpm: Number(s.bpm) || 100,
+        timeSig: s.timeSig || s.timeSignature || '4/4',
+        capo: Number(s.capo) || 0,
+        transpose: Number(s.transpose) || 0,
+        schema: rawSchema,
+        lyrics: rawLyrics,
+        riffs: rawRiffs,
+        ytUrl: rawYt,
+        lastModified: Number(s.lastModified) || Date.now()
+      };
     }
 
     function loadLocalSongs() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('muziek_songbook');
-        if (raw) {
+      const candidateKeys = [STORAGE_KEY, 'muziek_songbook', 'songbook_songs', 'muziek_songs'];
+      for (const k of candidateKeys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
           const parsed = JSON.parse(raw);
           const list = Array.isArray(parsed) ? parsed : (parsed.songs || []);
-          songs = list.map(normalizeSong);
+          if (Array.isArray(list) && list.length > 0) {
+            songs = list.map(normalizeSong).filter(Boolean);
+            return;
+          }
+        } catch (e) {
+          console.warn('Kon key niet lezen:', k, e);
         }
-      } catch (e) {
-        console.warn('Kon lokale opslag niet lezen:', e);
       }
     }
 
@@ -796,7 +828,7 @@
     }
 
     // =========================================================================
-    // GOOGLE DRIVE SYNC
+    // GOOGLE DRIVE SYNC (veilig samenvoegen, nooit oude data overschrijven)
     // =========================================================================
     function getClientId() {
       return localStorage.getItem(CLIENT_ID_STORAGE_KEY) || DEFAULT_CLIENT_ID;
@@ -843,14 +875,18 @@
           }
         }
 
-        // Samenvoegen op id + lastModified
+        // Samenvoegen op id + lastModified, en ALLE oude velden bewaren
         const map = new Map();
         [...remoteSongs, ...songs].forEach(raw => {
           const s = normalizeSong(raw);
+          if (!s) return;
           const prev = map.get(s.id);
-          if (!prev || s.lastModified >= prev.lastModified) map.set(s.id, s);
+          if (!prev || s.lastModified >= prev.lastModified) {
+            map.set(s.id, s);
+          }
         });
         songs = Array.from(map.values());
+        if (!songs.find(s => s.id === activeSongId) && songs.length) activeSongId = songs[0].id;
         saveLocalSongs();
 
         // Terug uploaden naar Drive
