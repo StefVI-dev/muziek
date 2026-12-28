@@ -811,6 +811,20 @@
             origin: location.protocol.startsWith('http') ? location.origin : undefined
           },
           events: {
+            onReady: (e) => {
+              try {
+                e.target.unMute();
+                e.target.setVolume(100);
+              } catch (_) {}
+            },
+            onStateChange: (e) => {
+              if (e.data === YT.PlayerState.PLAYING) {
+                try {
+                  e.target.unMute();
+                  if (e.target.getVolume() === 0) e.target.setVolume(100);
+                } catch (_) {}
+              }
+            },
             onError: () => {
               const h = document.getElementById('sbYtPlayerHost');
               if (h) h.classList.add('hidden');
