@@ -839,8 +839,12 @@
       const t = Math.floor(ytPlayer.getCurrentTime() * 10) / 10;
       if (point === 'a') { ytLoopA = t; document.getElementById('lblLoopA').textContent = t + 's'; }
       else { ytLoopB = t; document.getElementById('lblLoopB').textContent = t + 's'; }
-    }
 
+      // Zodra zowel A als B geldig zijn ingesteld, start de loop automatisch
+      if (ytLoopA != null && ytLoopB != null && ytLoopB > ytLoopA && !ytLoopActive) {
+        sbToggleYtLoop();
+      }
+    }
     function sbNudgeLoopPoint(point, delta) {
       if (point === 'a') {
         if (ytLoopA == null) return showToast('Stel eerst punt A in');
