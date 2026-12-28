@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
@@ -86,6 +87,7 @@
     const LEGACY_KEYS = ['muziek_songbook_v1', 'muziek_songbook'];
     const GOOGLE_CLIENT_ID = '749037711333-bj4338s3km4r4m2446c34enid9p8ao8t.apps.googleusercontent.com';
     const DRIVE_FILE_NAME = 'muziek_songbook.json';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
     const KEYS_ALL = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
     const SHARP_SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -121,11 +123,9 @@
       return useSharp ? SHARP_SCALE[idx] : FLAT_SCALE[idx];
     }
 
-    // Zet 1 individueel token (bv. "1", "6m", "b7", "5.", "1_", "4maj7") om naar een echt akkoord
     function singleTokenToChord(rawToken, keyIdx, useSharp) {
       const t = rawToken.trim();
       if (!t || t === '%' || t === '-') return t;
-      // Bewaar duur-aanduidingen (. of _) achteraan
       const match = t.match(/^(b|#)?([1-7])([a-zA-Z0-9#+°ø]*)?([._]+)?$/);
       if (!match) return t;
       const acc = match[1] === 'b' ? -1 : (match[1] === '#' ? 1 : 0);
@@ -136,13 +136,12 @@
       return formatPitch(noteIdx, useSharp) + suffix + durMark;
     }
 
-    // Zet een volledige regel akkoorden om; / wordt altijd weergegeven als |
     function convertChordsLine(line, song) {
       const trimmed = line.trim();
       if (!trimmed) return '';
       if (/^\[.*\]$/.test(trimmed)) return trimmed;
 
-      const mode = song.displayMode || 'chords'; // 'chords' | 'numbers'
+      const mode = song.displayMode || 'chords';
       const kInfo = getSoundingKey(song);
       const barsRaw = line.split(/[|/]/).map(b => b.trim()).filter(b => b.length > 0);
       if (!barsRaw.length) return line;
@@ -177,10 +176,10 @@
     let activeSongId = null;
     let showOverview = false;
     let meezangMode = false;
-    let meezangView = 'both'; // 'both' | 'chords' | 'lyrics'
+    let meezangView = 'both';
     let meezangFontSize = 16;
     let overviewStatusFilter = 'Alle';
-    let overviewSort = 'title'; // 'title' | 'artist' | 'status'
+    let overviewSort = 'title';
     let overviewSearch = '';
     let overviewPage = 1;
     const OVERVIEW_PAGE_SIZE = 20;
@@ -197,7 +196,12 @@
     let playTimers = [];
     let tapTimes = [];
 
-    function showToast(msg, ms = 2400) {
+    // Google Drive state
+    let driveTokenClient = null;
+    let driveAccessToken = null;
+    let driveFileId = null;
+
+    function showToast(msg, ms = 2600) {
       const box = document.getElementById('toastBox');
       box.textContent = msg;
       box.classList.remove('hidden');
@@ -248,7 +252,6 @@
         lastModified: Date.now()
       }, s || {});
 
-      // Oude sectie-array netjes samenvoegen in split-view als schema/lyrics nog leeg zijn
       if ((!song.schema && !song.lyrics) && Array.isArray(s?.sections) && s.sections.length) {
         song.schema = s.sections.map(sec => `[${sec.name || 'Onderdeel'}]\n${sec.chords || ''}`).join('\n\n');
         song.lyrics = s.sections.map(sec => `[${sec.name || 'Onderdeel'}]\n${sec.lyrics || ''}`).join('\n\n');
@@ -335,6 +338,25 @@
       if (['key', 'capo', 'transpose', 'displayMode', 'schema'].includes(field)) {
         sbUpdateLiveChordPreview();
         sbUpdateKeyBadge();
+      }
+    }
+
+    function sbOnYouTubeUrlInput(val) {
+      sbUpdateField('youtubeUrl', val);
+      const id = sbExtractYouTubeId(val);
+      const link = document.getElementById('sbYtOpenLink');
+      if (link) {
+        if (id) {
+          link.href = `https://www.youtube.com/watch?v=${id}`;
+          link.classList.remove('hidden');
+        } else {
+          link.classList.add('hidden');
+        }
+      }
+      const box = document.getElementById('sbYtEmbedBox');
+      if (box) {
+        box.innerHTML = sbRenderYouTubeEmbed(val);
+        sbInitYouTubePlayer();
       }
     }
 
@@ -629,9 +651,7 @@
       const bpm = Math.max(40, Math.min(240, parseInt(s.bpm || 100, 10) || 100));
       const beatSec = 60 / bpm;
       const beatsPerBar = s.timeSig === '3/4' ? 3 : (s.timeSig === '6/8' ? 3 : 4);
-      const kInfo = getSoundingKey(s);
 
-      // Verzamel maten
       const converted = convertFullSchema(s.schema, { ...s, displayMode: 'chords' });
       const bars = [];
       converted.split('\n').forEach(line => {
@@ -643,7 +663,6 @@
       let tMs = 0;
       bars.forEach(bar => {
         const tokens = bar.split(/\s+/).filter(Boolean);
-        // Bepaal duur per token in tellen
         const durs = tokens.map(tok => {
           if (tok.endsWith('.')) return 3;
           if (tok.endsWith('_')) return 2;
@@ -678,12 +697,12 @@
       if (rootIdx === undefined) return [];
       const qual = m[2] || '';
       const intervals = qual === 'm' ? [0, 3, 7] : (qual === 'dim' ? [0, 3, 6] : (qual === 'sus' ? [0, 5, 7] : [0, 4, 7]));
-      const midiBase = 48 + rootIdx; // C3..B3
+      const midiBase = 48 + rootIdx;
       return intervals.map(iv => Tone.Frequency(midiBase + iv, 'midi').toNote());
     }
 
     // =========================================================================
-    // 7. JSON BACKUP & GOOGLE DRIVE SYNC
+    // 7. JSON BACKUP & ECHTE GOOGLE DRIVE SYNC
     // =========================================================================
     function sbExportJson() {
       const blob = new Blob([JSON.stringify({ songs, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
@@ -718,13 +737,121 @@
       event.target.value = '';
     }
 
-    function driveSyncNow() {
+    function setDriveDot(status) {
       const dot = document.getElementById('driveDot');
-      if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-      showToast('Google Drive Sync werkt alleen gehost op GitHub Pages / https:// met actieve Google login.');
-      setTimeout(() => {
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      }, 1200);
+      if (!dot) return;
+      if (status === 'syncing') dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+      else if (status === 'ok') dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      else if (status === 'err') dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      else dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+    }
+
+    function driveSyncNow() {
+      if (!window.location.origin.startsWith('http')) {
+        showToast('Google Drive Sync werkt alleen via https:// (bv. GitHub Pages).');
+        setDriveDot('err');
+        return;
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        showToast('Google Login script is nog aan het laden. Probeer zo opnieuw.');
+        setDriveDot('err');
+        return;
+      }
+      setDriveDot('syncing');
+      if (!driveTokenClient) {
+        driveTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          callback: async (resp) => {
+            if (resp.error) {
+              setDriveDot('err');
+              showToast('Google login mislukt: ' + resp.error);
+              return;
+            }
+            driveAccessToken = resp.access_token;
+            await performDriveSync();
+          }
+        });
+      }
+      if (driveAccessToken) {
+        performDriveSync();
+      } else {
+        driveTokenClient.requestAccessToken({ prompt: '' });
+      }
+    }
+
+    async function performDriveSync() {
+      try {
+        setDriveDot('syncing');
+        // 1. Zoek bestaand bestand
+        const q = encodeURIComponent(`name = '${DRIVE_FILE_NAME}' and trashed = false`);
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
+        });
+        if (searchRes.status === 401) {
+          driveAccessToken = null;
+          driveTokenClient.requestAccessToken({ prompt: '' });
+          return;
+        }
+        const searchData = await searchRes.json();
+        const file = (searchData.files && searchData.files[0]) || null;
+        driveFileId = file ? file.id : null;
+
+        // 2. Haal op & voeg samen
+        let merged = [...songs];
+        if (driveFileId) {
+          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`, {
+            headers: { Authorization: `Bearer ${driveAccessToken}` }
+          });
+          const rawText = await dlRes.text();
+          if (rawText && !rawText.trim().startsWith('<')) {
+            const parsed = JSON.parse(rawText);
+            const remoteSongs = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.songs) ? parsed.songs : []);
+            const map = new Map();
+            remoteSongs.map(normalizeSong).forEach(s => map.set(s.id, s));
+            songs.map(normalizeSong).forEach(s => {
+              const prev = map.get(s.id);
+              if (!prev || (s.lastModified || 0) >= (prev.lastModified || 0)) {
+                map.set(s.id, s);
+              }
+            });
+            merged = Array.from(map.values());
+          }
+        }
+
+        // 3. Lokaal opslaan
+        songs = merged;
+        if (!songs.find(s => s.id === activeSongId)) {
+          activeSongId = songs[0]?.id || null;
+        }
+        saveSongs(false);
+        sbRenderAll();
+
+        // 4. Upload terug naar Drive
+        const payload = JSON.stringify({ songs, updatedAt: Date.now() }, null, 2);
+        const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([payload], { type: 'application/json' }));
+
+        const uploadUrl = driveFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+        const upRes = await fetch(uploadUrl, {
+          method: driveFileId ? 'PATCH' : 'POST',
+          headers: { Authorization: `Bearer ${driveAccessToken}` },
+          body: form
+        });
+        if (!upRes.ok) throw new Error('Upload mislukt (' + upRes.status + ')');
+        const upData = await upRes.json();
+        if (upData.id) driveFileId = upData.id;
+
+        setDriveDot('ok');
+        showToast(`✓ Google Drive gesynchroniseerd (${songs.length} liedjes)`);
+      } catch (e) {
+        setDriveDot('err');
+        showToast('Sync fout: ' + (e.message || e));
+      }
     }
 
     // =========================================================================
@@ -886,7 +1013,6 @@
       const kInfo = getSoundingKey(s);
       const convertedChords = convertFullSchema(s.schema || '', s);
 
-      // MEEZANG-MODUS
       if (meezangMode) {
         box.innerHTML = `
           <div class="max-w-6xl mx-auto space-y-4">
@@ -923,7 +1049,6 @@
         return;
       }
 
-      // 1-PAGINA SPLIT-VIEW BEWERKER
       const ytId = sbExtractYouTubeId(s.youtubeUrl);
       box.innerHTML = `
         <div class="max-w-6xl mx-auto space-y-4">
@@ -1029,7 +1154,6 @@
 
           <!-- 3. SPLIT-VIEW: LINKS AKKOORDEN | RECHTS TEKST -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- LINKS: Akkoorden -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col">
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Akkoordenschema</h3>
@@ -1044,7 +1168,6 @@
               </div>
             </div>
 
-            <!-- RECHTS: Integrale songtekst -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col">
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Integrale Songtekst</h3>
@@ -1085,7 +1208,6 @@
       return escapeHtml(str).replace(/"/g, '&quot;');
     }
 
-    // START
     window.addEventListener('DOMContentLoaded', () => {
       loadSongs();
       sbRenderAll();
