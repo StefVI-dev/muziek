@@ -484,40 +484,6 @@
       setTimeout(() => sbInitYouTubePlayer(), 150);
     }
 
-    function sbRenderYouTubeEmbed(url) {
-      const id = sbExtractYouTubeId(url);
-      if (!id) return `<div class="text-[11px] text-slate-500 italic py-2">Plak een geldige YouTube-link om de video hier te tonen.</div>`;
-      return `<div class="aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-800"><div id="sbYtPlayerHost" class="w-full h-full"></div></div>`;
-    }
-
-    function sbInitYouTubePlayer() {
-      const song = sbGetActiveSong();
-      const id = song ? sbExtractYouTubeId(song.youtubeUrl) : null;
-      const host = document.getElementById('sbYtPlayerHost');
-      if (!host || !id || !ytApiReady || !window.YT?.Player) return;
-      if (ytPlayer && typeof ytPlayer.destroy === 'function') {
-        try { ytPlayer.destroy(); } catch (e) {}
-        ytPlayer = null;
-      }
-      ytPlayer = new YT.Player('sbYtPlayerHost', {
-        videoId: id,
-        playerVars: { rel: 0, modestbranding: 1 },
-        events: {
-          onReady: () => {
-            if (state.ytLoopActive) sbStartYouTubeLoopTimer();
-          }
-        }
-      });
-    }
-
-    function sbRefreshYouTubeEmbed() {
-      const song = sbGetActiveSong();
-      const box = document.getElementById('sbYoutubeEmbed');
-      if (!song || !box) return;
-      box.innerHTML = sbRenderYouTubeEmbed(song.youtubeUrl);
-      setTimeout(() => sbInitYouTubePlayer(), 50);
-    }
-
     function sbSetYouTubePoint(point) {
       const song = sbGetActiveSong();
       if (!song) return;
