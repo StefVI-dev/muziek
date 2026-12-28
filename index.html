@@ -1,1264 +1,645 @@
 <!DOCTYPE html>
-<html lang="nl" class="dark">
+<html lang="nl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mijn Oor-Songbook</title>
-  <!-- Tailwind CSS -->
+  <title>Mijn Oor-Songbook Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Inter Font -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- Tone.js voor de warme Drone in de toonsoort van het liedje -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-  <!-- Google Identity Services voor veilige Google Drive Sync (drive.file) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-          colors: {
-            studio: {
-              950: '#070B14',
-              900: '#0F1624',
-              800: '#182235',
-              700: '#24314A'
-            }
-          }
-        }
-      }
-    };
-  </script>
-
   <style>
-    body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background-color: #070B14;
-      color: #F1F5F9;
-      -webkit-tap-highlight-color: transparent;
-    }
-    @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.55); }
-      70% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
-    }
-    .drone-active-pulse {
-      animation: pulseRing 2.2s infinite;
-    }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .meezang .sb-edit-only { display: none !important; }
+    .meezang .sb-sidebar { display: none !important; }
+    .meezang .sb-main { max-width: 960px; margin: 0 auto; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-studio-950 text-slate-100 selection:bg-indigo-500/30">
+<body class="bg-slate-950 text-slate-100 min-h-screen">
 
-  <!-- Toast Meldingen -->
-  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
-
-  <!-- Privé Inlogslot (optioneel, zie APP_CONFIG onderin) -->
-  <div id="authGateOverlay" class="hidden fixed inset-0 z-[100] bg-studio-950 flex items-center justify-center p-4">
-    <div class="bg-studio-900 border border-slate-800 rounded-3xl max-w-sm w-full p-7 shadow-2xl text-center space-y-5">
-      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg">
-        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/>
-        </svg>
-      </div>
-      <div class="space-y-1.5">
-        <h1 class="text-2xl font-extrabold text-white tracking-tight">Mijn Oor-Songbook</h1>
-        <p class="text-xs sm:text-sm text-slate-400">Privé-toegang. Log in met je geautoriseerde Google-account.</p>
-      </div>
-      <button onclick="authGateLogin()" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-lg transition cursor-pointer">
-        Inloggen met Google
-      </button>
-      <p id="authGateStatus" class="text-xs text-slate-500 min-h-[1rem]"></p>
-    </div>
-  </div>
+  <!-- Toast notificaties -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
 
   <!-- Topbalk -->
-  <header class="sticky top-0 z-40 bg-studio-950/90 backdrop-blur-md border-b border-slate-800/80">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-      <!-- Logo & Titel -->
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/>
-          </svg>
-        </div>
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-5 py-2.5">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-sm">♫</span>
         <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Mijn Oor-Songbook</h1>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Nashville-maten · Samenzang · Drive Sync</p>
+          <h1 class="text-sm sm:text-base font-bold text-white leading-tight">Songbook Studio</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Nashville-cijfers · Juiste #/b · Controleer &amp; Splits</p>
         </div>
       </div>
 
-      <!-- Snelle Acties in Header -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="singAlongToggleBtn" onclick="sbToggleSingAlong()" class="px-3 py-1.5 rounded-xl bg-studio-900 border border-slate-700 hover:border-emerald-500/60 text-xs font-semibold text-slate-200 transition cursor-pointer">
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button onclick="sbToggleMeezang()" id="btnMeezang" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
           Meezang-modus
         </button>
-
-        <button onclick="sbOpenRandomSong()" class="px-3 py-1.5 rounded-xl bg-indigo-600/20 border border-indigo-500/40 hover:bg-indigo-600/30 text-xs font-semibold text-indigo-200 transition cursor-pointer" title="Kies een willekeurig liedje">
-          🎲 Willekeurig
-        </button>
-
-        <button onclick="sbToggleOverviewModal()" class="px-3 py-1.5 rounded-xl bg-studio-900 border border-slate-700 hover:border-indigo-500/60 text-xs font-semibold text-slate-200 transition cursor-pointer">
+        <button onclick="sbToggleOverview()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
           Overzichtstabel
         </button>
-
-        <button onclick="openSyncModal()" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio-900 border border-slate-800 text-xs text-slate-300 hover:text-white hover:border-indigo-500/50 transition cursor-pointer">
-          <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="syncStatusText" class="hidden sm:inline">Lokaal bewaard</span>
+        <button onclick="sbPickRandom()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 cursor-pointer" title="Kies een willekeurig liedje">
+          🎲
+        </button>
+        <button onclick="openDriveModal()" id="driveStatusBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer" title="Google Drive Sync">
+          <span id="driveDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span id="driveStatusText" class="hidden sm:inline">Lokaal bewaard</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Hoofdinhoud -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-4 sm:py-6 pb-20">
-    <div id="sbGridLayout" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+  <!-- Hoofdindeling -->
+  <div id="appShell" class="max-w-7xl mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-      <!-- LINKERKOLOM: LIEDJESLIJST, ZOEKBALK & SETLIST -->
-      <aside id="sbListPanel" class="lg:col-span-4 bg-studio-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+    <!-- Zijbalk: Liedjeslijst -->
+    <aside class="sb-sidebar lg:col-span-3 space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-bold text-white">Liedjeslijst</h2>
-            <p id="sbCountLabel" class="text-xs text-slate-400">0 liedjes</p>
-          </div>
-          <button onclick="openNewSongModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-600/20 transition flex items-center gap-1 cursor-pointer">
-            <span>+ Nieuw</span>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Mijn liedjes</span>
+          <button onclick="sbNewSong()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+            + Nieuw
           </button>
         </div>
-
-        <!-- Zoekbalk -->
-        <div class="relative">
-          <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-          </svg>
-          <input id="sbSearchInput" type="text" oninput="sbRenderList()" placeholder="Zoek titel, artiest, toonsoort of 1 5 6m 4..." class="w-full bg-studio-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-
-        <!-- Status & Setlist Filter -->
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <button onclick="sbSetFilter('all')" id="sbFilt-all" class="sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 cursor-pointer">Alle</button>
-          <button onclick="sbSetFilter('session')" id="sbFilt-session" class="sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-emerald-300 border border-slate-800 hover:border-emerald-500/40 cursor-pointer">Setlist (<span id="sbSetlistCount">0</span>)</button>
-          <button onclick="sbSetFilter('uitzoeken')" id="sbFilt-uitzoeken" class="sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">Uitzoeken</button>
-          <button onclick="sbSetFilter('oefenen')" id="sbFilt-oefenen" class="sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">Oefenen</button>
-          <button onclick="sbSetFilter('beheerst')" id="sbFilt-beheerst" class="sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">In de vingers</button>
-        </div>
-
-        <!-- Sortering -->
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
-          <span>Sorteer op:</span>
-          <div class="flex gap-1.5">
-            <button onclick="sbSetSort('title')" id="sbSort-title" class="px-2 py-0.5 rounded bg-studio-800 text-indigo-300 font-semibold cursor-pointer">Titel A-Z</button>
-            <button onclick="sbSetSort('artist')" id="sbSort-artist" class="px-2 py-0.5 rounded bg-studio-950 text-slate-400 hover:text-white cursor-pointer">Artiest A-Z</button>
-            <button onclick="sbSetSort('recent')" id="sbSort-recent" class="px-2 py-0.5 rounded bg-studio-950 text-slate-400 hover:text-white cursor-pointer">Recent</button>
-          </div>
-        </div>
-
-        <!-- Lijst -->
-        <div id="sbSongList" class="space-y-2 pr-1"></div>
-      </aside>
-
-      <!-- RECHTERKOLOM: LIEDJES-STUDIO -->
-      <div id="sbDetailPanel" class="lg:col-span-8 space-y-4">
-
-        <!-- Lege staat -->
-        <div id="sbEmptyState" class="hidden bg-studio-900 border border-slate-800 rounded-2xl p-8 text-center space-y-3">
-          <p class="text-slate-400 text-sm">Selecteer een liedje of voeg er één toe.</p>
-          <button onclick="openNewSongModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition cursor-pointer">
-            + Eerste liedje toevoegen
-          </button>
-        </div>
-
-        <!-- Actief Liedje Container -->
-        <div id="sbEditorContainer" class="space-y-4">
-
-          <!-- Meezang-balk (alleen zichtbaar in Meezang-modus) -->
-          <div id="sbSingAlongBar" class="hidden bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs text-emerald-200 font-semibold">
-              <span>Meezang-modus actief</span>
-              <span class="hidden sm:inline text-emerald-300/70">· Grote tekst, geen afleiding</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="sbChangeFontSize(-1)" class="px-2.5 py-1 rounded-lg bg-studio-900 border border-slate-700 text-xs font-bold text-white cursor-pointer">A-</button>
-              <button onclick="sbChangeFontSize(1)" class="px-2.5 py-1 rounded-lg bg-studio-900 border border-slate-700 text-xs font-bold text-white cursor-pointer">A+</button>
-              <button onclick="sbNavigateSession(-1)" class="px-3 py-1 rounded-lg bg-studio-900 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer">← Vorige</button>
-              <button onclick="sbNavigateSession(1)" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">Volgende →</button>
-            </div>
-          </div>
-
-          <!-- 1. SLIMME BOVENBALK (Metadata, Transponeren, Capo, Drone) -->
-          <div class="bg-studio-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="flex-1 min-w-[200px] space-y-1">
-                <input id="sbTitleInput" type="text" oninput="sbUpdateField('title', this.value)" placeholder="Titel van het liedje..." class="w-full bg-transparent text-xl sm:text-2xl font-extrabold text-white placeholder-slate-600 focus:outline-none focus:bg-studio-950/60 rounded-lg px-2 py-0.5 -ml-2 transition" />
-                <input id="sbArtistInput" type="text" oninput="sbUpdateField('artist', this.value)" placeholder="Artiest / Band..." class="w-full bg-transparent text-sm font-medium text-slate-400 placeholder-slate-600 focus:outline-none focus:bg-studio-950/60 rounded-lg px-2 py-0.5 -ml-2 transition" />
-              </div>
-
-              <div class="flex items-center gap-2 flex-wrap">
-                <button id="sbSetlistBtn" onclick="sbToggleInSetlist()" class="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer">
-                  + Setlist
-                </button>
-                <button id="sbQuickSearchBtn" onclick="sbQuickAutoFetchForCurrentSong()" class="sb-edit-only px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer">
-                  Zoek tekst
-                </button>
-                <button id="sbDroneBtn" onclick="sbToggleSongDrone()" class="px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
-                  <span id="sbDroneDot" class="w-2 h-2 rounded-full bg-indigo-400"></span>
-                  <span id="sbDroneLabel">Drone</span>
-                </button>
-                <button onclick="sbConfirmDeleteSong()" class="sb-edit-only p-2 rounded-xl bg-studio-950 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-300 transition cursor-pointer" title="Liedje verwijderen">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Metadata & Transponeer-balk -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 pt-3 border-t border-slate-800">
-              <div>
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Toonsoort</label>
-                <select id="sbKeySelect" onchange="sbUpdateField('keyRoot', Number(this.value)); sbRenderSections();" class="w-full bg-studio-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none">
-                  <option value="0">C</option><option value="1">Db</option><option value="2">D</option>
-                  <option value="3">Eb</option><option value="4">E</option><option value="5">F</option>
-                  <option value="6">Gb</option><option value="7">G</option><option value="8">Ab</option>
-                  <option value="9">A</option><option value="10">Bb</option><option value="11">B</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Transponeer</label>
-                <div class="flex items-center bg-studio-950 border border-slate-800 rounded-xl overflow-hidden">
-                  <button onclick="sbTranspose(-1)" class="px-2 py-1.5 text-xs font-bold text-slate-300 hover:bg-studio-800 cursor-pointer">-</button>
-                  <span id="sbTransposeLabel" class="flex-1 text-center text-xs font-bold text-indigo-300">0</span>
-                  <button onclick="sbTranspose(1)" class="px-2 py-1.5 text-xs font-bold text-slate-300 hover:bg-studio-800 cursor-pointer">+</button>
-                </div>
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Capo</label>
-                <select id="sbCapoSelect" onchange="sbUpdateField('capo', Number(this.value)); sbRenderSections();" class="w-full bg-studio-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-emerald-300 focus:outline-none">
-                  <option value="0">Geen</option>
-                  <option value="1">Capo 1</option><option value="2">Capo 2</option><option value="3">Capo 3</option>
-                  <option value="4">Capo 4</option><option value="5">Capo 5</option><option value="6">Capo 6</option><option value="7">Capo 7</option>
-                </select>
-              </div>
-              <div class="sb-edit-only">
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Maatsoort</label>
-                <select id="sbTimeSigSelect" onchange="sbUpdateField('timeSig', this.value)" class="w-full bg-studio-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none">
-                  <option value="4/4">4/4</option><option value="3/4">3/4</option><option value="6/8">6/8</option><option value="2/4">2/4</option>
-                </select>
-              </div>
-              <div class="sb-edit-only">
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">BPM</label>
-                <input id="sbBpmInput" type="number" min="30" max="240" oninput="sbUpdateField('bpm', Number(this.value))" class="w-full bg-studio-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none" />
-              </div>
-              <div class="sb-edit-only">
-                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1">Status</label>
-                <select id="sbStatusSelect" onchange="sbUpdateField('status', this.value); sbRenderList();" class="w-full bg-studio-950 border border-slate-800 rounded-xl px-2 py-1.5 text-xs font-semibold text-white focus:outline-none">
-                  <option value="uitzoeken">Uitzoeken</option>
-                  <option value="oefenen">Oefenen</option>
-                  <option value="beheerst">In de vingers</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Weergave-schakelaars -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-              <div class="flex items-center bg-studio-950 p-1 rounded-xl border border-slate-800">
-                <button onclick="sbSetNotationMode('numbers')" id="sbNot-numbers" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer">Alleen cijfers</button>
-                <button onclick="sbSetNotationMode('both')" id="sbNot-both" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer">Cijfers + Akkoorden</button>
-                <button onclick="sbSetNotationMode('chords')" id="sbNot-chords" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer">Alleen akkoorden</button>
-              </div>
-
-              <div class="flex items-center bg-studio-950 p-1 rounded-xl border border-slate-800">
-                <button onclick="sbSetLayoutMode('nashville')" id="sbLay-nashville" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer">Nashville Maten</button>
-                <button onclick="sbSetLayoutMode('lyrics')" id="sbLay-lyrics" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer">Tekst</button>
-                <button onclick="sbSetLayoutMode('split')" id="sbLay-split" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer">Gesplitst</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. STRUCTUURBLOKKEN -->
-          <div class="bg-studio-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
-            <div class="sb-edit-only flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Opbouw, Maten &amp; Songtekst</h3>
-                <p class="text-[11px] text-slate-400">Typ cijfers per maat met <code class="text-indigo-300">|</code> en <code class="text-emerald-300">%</code> om te herhalen (bijv. <code class="text-indigo-300">1 | 5 | % | 4</code>).</p>
-              </div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <button onclick="openLyricsImportModal()" class="px-3 py-1.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-indigo-300 text-xs font-semibold transition cursor-pointer">
-                  Slim tekst importeren
-                </button>
-                <button onclick="sbAddSoloSection()" class="px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition cursor-pointer">
-                  + Solo / Intermezzo
-                </button>
-                <button onclick="sbAddSection()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer">
-                  + Onderdeel
-                </button>
-              </div>
-            </div>
-
-            <!-- Snel akkoordenschema-veld met [Onderdeel] en % herhaling -->
-            <details class="sb-edit-only bg-studio-950/70 border border-slate-800 rounded-xl p-3 space-y-2.5">
-              <summary class="text-xs font-bold text-indigo-300 cursor-pointer hover:text-indigo-200 select-none">
-                Snel akkoordenschema typen met [Onderdeel] &amp; % (zonder tekst)
-              </summary>
-              <p class="text-[11px] text-slate-400 leading-relaxed">
-                Typ per regel bijv. <code class="text-indigo-300">[Verse] 1 | 5 | 6m | 4</code>, <code class="text-emerald-300">[Chorus] 4 | 5 | 1 | %</code> of <code class="text-amber-300">[Verse 2] %</code>. Klik daarna op <strong>Zet over naar onderdelen</strong> — je bestaande songtekst blijft gewoon staan!
-              </p>
-              <textarea id="sbQuickChordSchemaInput" rows="4" placeholder="[Verse] 1 | 5 | 6m | 4&#10;[Chorus] 4 | 5 | 1 | %&#10;[Verse 2] %" class="w-full bg-studio-900 border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
-              <div class="flex justify-end">
-                <button onclick="sbApplyQuickChordSchema()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer">
-                  Zet over naar onderdelen
-                </button>
-              </div>
-            </details>
-
-            <div id="sbSectionsContainer" class="space-y-3"></div>
-          </div>
-
-          <!-- 3. ONDERSTE STUDIO-RIJ (Verborgen in Meezang-modus) -->
-          <div id="sbToolsRow" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
-
-            <!-- RIFFS & MELODIEËN -->
-            <div class="bg-studio-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Riffs, Melodieën &amp; Solo's</h3>
-                  <p class="text-[11px] text-slate-400">Noteer losse cijfergroepjes (bijv. <code class="text-emerald-300">3-2-1  5-6-5</code>).</p>
-                </div>
-                <button onclick="sbAddRiff()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition cursor-pointer">
-                  + Riff / Solo
-                </button>
-              </div>
-              <div id="sbRiffsContainer" class="space-y-2.5"></div>
-            </div>
-
-            <!-- YOUTUBE A-B LOOPER & AUDIO-MEMO'S -->
-            <div class="space-y-4">
-              <div class="bg-studio-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">YouTube Oefenspeler (A-B Loop)</h3>
-                  <button onclick="sbSearchYouTubeExternal()" class="text-xs font-semibold text-indigo-300 hover:text-indigo-200 underline cursor-pointer">Zoek op YouTube ↗</button>
-                </div>
-                <div class="flex gap-2">
-                  <input id="sbYoutubeInput" type="text" onchange="sbUpdateYouTubeUrl(this.value)" placeholder="Plak YouTube-link (bijv. youtu.be/...)" class="flex-1 bg-studio-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none" />
-                  <button onclick="sbUpdateYouTubeUrl(document.getElementById('sbYoutubeInput').value)" class="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-xs font-semibold text-white cursor-pointer">Laad</button>
-                </div>
-                <div id="ytPlayerWrapper" class="aspect-video w-full rounded-xl overflow-hidden bg-studio-950 border border-slate-800 flex items-center justify-center relative">
-                  <div id="ytPlaceholder" class="text-center p-4 text-xs text-slate-400">Plak een YouTube-link om te oefenen met A-B looping en vertraging.</div>
-                  <div id="ytPlayerFrame" class="w-full h-full hidden"></div>
-                </div>
-                <div class="bg-studio-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5">
-                      <button onclick="ytSetPoint('A')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/25 border border-indigo-500/40 text-indigo-200 text-xs font-bold cursor-pointer">Zet A (<span id="ytLabelA">--:--</span>)</button>
-                      <button onclick="ytNudge('A', -1)" class="px-1.5 py-1 rounded bg-studio-800 text-[10px] text-slate-300 cursor-pointer">-1s</button>
-                      <button onclick="ytNudge('A', 1)" class="px-1.5 py-1 rounded bg-studio-800 text-[10px] text-slate-300 cursor-pointer">+1s</button>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <button onclick="ytSetPoint('B')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/25 border border-indigo-500/40 text-indigo-200 text-xs font-bold cursor-pointer">Zet B (<span id="ytLabelB">--:--</span>)</button>
-                      <button onclick="ytNudge('B', -1)" class="px-1.5 py-1 rounded bg-studio-800 text-[10px] text-slate-300 cursor-pointer">-1s</button>
-                      <button onclick="ytNudge('B', 1)" class="px-1.5 py-1 rounded bg-studio-800 text-[10px] text-slate-300 cursor-pointer">+1s</button>
-                    </div>
-                  </div>
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-                    <div class="flex items-center gap-1.5">
-                      <button id="ytLoopToggleBtn" onclick="ytToggleLoop()" class="px-3 py-1.5 rounded-lg bg-studio-800 border border-slate-700 text-slate-300 text-xs font-bold cursor-pointer">Loop: Uit</button>
-                      <button onclick="ytSaveLoopToRiff()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold cursor-pointer">Bewaar loop</button>
-                    </div>
-                    <div class="flex items-center gap-1">
-                      <button onclick="ytSetSpeed(0.5)" id="ytSpd-0.5" class="yt-spd-btn px-2 py-1 rounded bg-studio-800 text-[11px] font-semibold text-slate-300 cursor-pointer">50%</button>
-                      <button onclick="ytSetSpeed(0.75)" id="ytSpd-0.75" class="yt-spd-btn px-2 py-1 rounded bg-studio-800 text-[11px] font-semibold text-slate-300 cursor-pointer">75%</button>
-                      <button onclick="ytSetSpeed(1)" id="ytSpd-1" class="yt-spd-btn px-2 py-1 rounded bg-indigo-600 text-[11px] font-bold text-white cursor-pointer">100%</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Audio-Memo's -->
-              <div class="bg-studio-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Audio-Memo's</h3>
-                    <p class="text-[11px] text-slate-400">Neem snel een riff of ritme op (lokaal bewaard).</p>
-                  </div>
-                  <button id="sbRecBtn" onclick="sbToggleRecording()" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-2 cursor-pointer">
-                    <span id="sbRecDot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                    <span id="sbRecLabel">Opnemen</span>
-                  </button>
-                </div>
-                <div id="sbAudioMemosContainer" class="space-y-2"></div>
-              </div>
-            </div>
-
-          </div>
-        </div>
+        <input id="sbSearch" oninput="sbRenderList()" type="text" placeholder="Zoek titel of artiest..." class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+        <div id="sbSongList" class="space-y-1.5 max-h-[65vh] overflow-y-auto pr-1"></div>
       </div>
-    </div>
-  </main>
 
-  <!-- ==================== MODALS ==================== -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex gap-2">
+        <button onclick="sbExportJson()" class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">
+          ↓ Export JSON
+        </button>
+        <label class="flex-1 text-center px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">
+          ↑ Import JSON
+          <input type="file" accept=".json" onchange="sbImportJson(event)" class="hidden" />
+        </label>
+      </div>
+    </aside>
 
-  <!-- Modal: Alfabetische Overzichtstabel -->
-  <div id="overviewModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto">
-    <div class="bg-studio-900 border border-slate-700 rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-4">
+    <!-- Detailpaneel -->
+    <main class="sb-main lg:col-span-9 space-y-4">
+
+      <!-- Overzichtstabel (uitklapbaar) -->
+      <section id="sbOverviewBox" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-white">Overzichtstabel</h2>
+          <button onclick="sbToggleOverview()" class="text-xs text-slate-400 hover:text-white cursor-pointer">Sluiten ✕</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-2 pr-3">Titel</th>
+                <th class="py-2 pr-3">Artiest</th>
+                <th class="py-2 pr-3">Toonsoort</th>
+                <th class="py-2 pr-3">BPM</th>
+                <th class="py-2 text-right">Actie</th>
+              </tr>
+            </thead>
+            <tbody id="sbOverviewBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Lied-editor -->
+      <section id="sbDetail" class="space-y-4"></section>
+    </main>
+  </div>
+
+  <!-- Modal: Controleer & Splits bij Songtekst Importeren -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+    <div class="max-w-3xl mx-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 space-y-4 my-4">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h3 class="text-lg font-bold text-white">Alfabetisch Overzicht</h3>
-          <p class="text-xs text-slate-400">Zoek direct of klik op een kolomkop om op Titel of Artiest te sorteren.</p>
+          <h2 class="text-base font-bold text-white">Songtekst importeren — Controleer &amp; Splits</h2>
+          <p class="text-xs text-slate-400">Kijk de opdeling eerst rustig na, splits of voeg samen, en importeer dan.</p>
         </div>
-        <button onclick="sbToggleOverviewModal()" class="text-slate-400 hover:text-white p-1.5 cursor-pointer">✕</button>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-white text-sm cursor-pointer px-2 py-1">✕</button>
       </div>
-      <!-- Zoekbalk in de overzichtstabel -->
-      <div class="relative">
-        <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-        </svg>
-        <input id="sbOverviewSearchInput" type="text" oninput="sbRenderOverviewTable()" placeholder="Zoek in overzicht op titel, artiest, toonsoort of 1 5 6m 4..." class="w-full bg-studio-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      </div>
-      <!-- Status & Setlist Filter in de overzichtstabel -->
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button onclick="sbSetFilter('all'); sbRenderOverviewTable();" id="sbOvFilt-all" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 cursor-pointer">Alle</button>
-        <button onclick="sbSetFilter('session'); sbRenderOverviewTable();" id="sbOvFilt-session" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-emerald-300 border border-slate-800 hover:border-emerald-500/40 cursor-pointer">Setlist (<span id="sbOvSetlistCount">0</span>)</button>
-        <button onclick="sbSetFilter('uitzoeken'); sbRenderOverviewTable();" id="sbOvFilt-uitzoeken" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">Uitzoeken</button>
-        <button onclick="sbSetFilter('oefenen'); sbRenderOverviewTable();" id="sbOvFilt-oefenen" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">Oefenen</button>
-        <button onclick="sbSetFilter('beheerst'); sbRenderOverviewTable();" id="sbOvFilt-beheerst" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer">In de vingers</button>
-      </div>
-      <div class="rounded-xl border border-slate-800 overflow-x-auto">
-        <table class="w-full text-left text-xs sm:text-sm">
-          <thead class="bg-studio-950 text-slate-300">
-            <tr>
-              <th onclick="sbSetSort('title'); sbRenderOverviewTable();" class="p-3 font-bold cursor-pointer hover:text-indigo-300">Titel ↕</th>
-              <th onclick="sbSetSort('artist'); sbRenderOverviewTable();" class="p-3 font-bold cursor-pointer hover:text-indigo-300">Artiest ↕</th>
-              <th class="p-3 font-bold">Toonsoort</th>
-              <th class="p-3 font-bold">Status</th>
-              <th class="p-3 font-bold text-right">Actie</th>
-            </tr>
-          </thead>
-          <tbody id="sbOverviewTableBody" class="divide-y divide-slate-800/80"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
 
-  <!-- Modal: Google Drive Sync & Backup -->
-  <div id="syncModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-studio-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-bold text-white">Google Drive Sync &amp; Backup</h3>
-        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">✕</button>
-      </div>
-      <p class="text-xs sm:text-sm text-slate-400">
-        Jouw Songbook wordt altijd direct lokaal bewaard. Koppel Google Drive (<code class="text-indigo-300">muziek_songbook.json</code>) om tussen laptop, tablet en smartphone te synchroniseren.
-      </p>
-      <div class="bg-studio-950 border border-slate-800 rounded-xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-indigo-300">Google Drive Koppeling</span>
-          <span id="driveConnBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Niet gekoppeld</span>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <label class="text-xs font-semibold text-slate-300">1. Plak je songtekst (met of zonder [Verse] / [Chorus])</label>
+          <button onclick="analyzeImportText()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+            Analyseer &amp; Bekijk →
+          </button>
         </div>
-        <input id="googleClientIdInput" type="text" placeholder="123456789-xxxx.apps.googleusercontent.com" class="w-full bg-studio-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <div class="flex flex-wrap gap-2">
-          <button onclick="driveConnectAndSync()" class="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">Inloggen &amp; Synchroniseren</button>
-          <button onclick="driveSyncNow()" id="driveSyncNowBtn" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Nu Syncen</button>
-        </div>
+        <textarea id="importRawInput" rows="6" placeholder="[Verse 1]&#10;Regel één&#10;Regel twee&#10;&#10;[Chorus]&#10;Refrein regel..." class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
       </div>
-      <div class="bg-studio-950 border border-slate-800 rounded-xl p-4 space-y-2.5">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-300 block">Lokale Backup (.json)</span>
-        <div class="flex flex-wrap gap-2">
-          <button onclick="sbExportJson()" class="flex-1 px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-xs font-semibold text-white cursor-pointer">Exporteer Songbook</button>
-          <label class="flex-1 px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-xs font-semibold text-white text-center cursor-pointer">
-            Importeer Songbook
-            <input type="file" accept=".json" onchange="sbImportJson(event)" class="hidden" />
-          </label>
-        </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- Modal: Slim Songtekst Importeren -->
-  <div id="lyricsImportModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-studio-900 border border-slate-700 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-bold text-white">Slim Songtekst Importeren</h3>
-        <button onclick="closeLyricsImportModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">✕</button>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button id="fetchLyricsBtn" onclick="sbAutoFetchLyrics()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">Haal tekst automatisch op (LRCLIB)</button>
-        <button onclick="sbOpenGoogleLyrics()" class="px-3.5 py-2 rounded-xl bg-studio-800 border border-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">Zoek op Google ↗</button>
-      </div>
-      <textarea id="lyricsPasteArea" rows="8" placeholder="[Verse 1]&#10;Plak hier je songtekst of YouTube-transcriptie..." class="w-full bg-studio-950 border border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeLyricsImportModal()" class="px-4 py-2 rounded-xl bg-studio-800 text-slate-300 text-xs font-semibold cursor-pointer">Annuleren</button>
-        <button onclick="sbApplyImportedLyrics()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Verwerk naar onderdelen</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Nieuw Liedje -->
-  <div id="newSongModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-studio-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-bold text-white">Nieuw liedje toevoegen</h3>
-        <button onclick="closeNewSongModal()" class="text-slate-400 hover:text-white p-1 cursor-pointer">✕</button>
-      </div>
-      <form onsubmit="event.preventDefault(); sbSubmitNewSongModal();" class="space-y-3.5">
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Titel *</label>
-          <input id="newSongTitle" type="text" required placeholder="Bijv. Let It Be" class="w-full bg-studio-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Artiest / Band</label>
-          <input id="newSongArtist" type="text" placeholder="Bijv. The Beatles" class="w-full bg-studio-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Toonsoort</label>
-            <select id="newSongKey" class="w-full bg-studio-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
-              <option value="0">C</option><option value="1">Db</option><option value="2">D</option>
-              <option value="3">Eb</option><option value="4">E</option><option value="5">F</option>
-              <option value="6">Gb</option><option value="7" selected>G</option><option value="8">Ab</option>
-              <option value="9">A</option><option value="10">Bb</option><option value="11">B</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Maatsoort</label>
-            <select id="newSongTimeSig" class="w-full bg-studio-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
-              <option value="4/4" selected>4/4</option><option value="3/4">3/4</option><option value="6/8">6/8</option><option value="2/4">2/4</option>
-            </select>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-slate-300">2. Controleer onderdelen (<span id="importSecCount">0</span>)</span>
+          <div class="flex items-center gap-2">
+            <button onclick="closeImportModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">Annuleer</button>
+            <button onclick="confirmImportToSong()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">✓ Definitief importeren</button>
           </div>
         </div>
-        <label class="flex items-center gap-2.5 cursor-pointer">
-          <input id="newSongAutoFetch" type="checkbox" checked class="w-4 h-4 accent-indigo-500 rounded" />
-          <span class="text-xs text-slate-300">Songtekst direct opzoeken (LRCLIB)</span>
-        </label>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeNewSongModal()" class="px-4 py-2 rounded-xl bg-studio-800 text-slate-300 text-xs font-semibold cursor-pointer">Annuleren</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">Aanmaken</button>
-        </div>
-      </form>
+        <div id="importDraftList" class="space-y-2.5 max-h-[45vh] overflow-y-auto pr-1"></div>
+      </div>
     </div>
   </div>
 
-  <!-- Modal: Bevestiging (vervangt confirm()) -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-studio-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
-      <h3 id="confirmModalTitle" class="text-base font-bold text-white">Bevestigen</h3>
-      <p id="confirmModalMsg" class="text-xs sm:text-sm text-slate-300"></p>
-      <div class="flex justify-end gap-2">
-        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-studio-800 text-slate-300 text-xs font-semibold cursor-pointer">Annuleren</button>
-        <button id="confirmModalOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">Verwijderen</button>
+  <!-- Modal: Google Drive Sync -->
+  <div id="driveModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm p-4 flex items-center justify-center">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Google Drive Sync &amp; Backup</h2>
+        <button onclick="closeDriveModal()" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs font-semibold text-slate-300">Google OAuth Client ID</label>
+        <input id="driveClientIdInput" type="text" placeholder="...apps.googleusercontent.com" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+        <p class="text-[11px] text-slate-400">Het bestand <code>muziek_songbook.json</code> wordt op je eigen Google Drive opgeslagen en samengevoegd op basis van <code>lastModified</code>.</p>
+      </div>
+      <div id="driveModalStatus" class="text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+        Status: lokaal opgeslagen
+      </div>
+      <div class="flex gap-2">
+        <button onclick="driveConnectAndSync()" class="flex-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+          Inloggen &amp; Synchroniseren
+        </button>
+        <button onclick="driveSyncNow()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
+          Nu Syncen
+        </button>
       </div>
     </div>
   </div>
 
   <script>
-    /* =========================================================================
-       0. CONFIGURATIE & CONSTANTEN
-       ========================================================================= */
-    const APP_CONFIG = {
-      googleClientId: '',
-      requireLoginGate: false
+    // =====================================================
+    // 1. STATE & STANDAARDDATA
+    // =====================================================
+    const STORAGE_KEY = 'muziek_songbook_v2';
+    const CLIENT_ID_KEY = 'muziek_drive_client_id';
+    const DRIVE_FILE_NAME = 'muziek_songbook.json';
+
+    const KEYS_ALL = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb'];
+    const NOTE_TO_SEMI = {
+      'C': 0, 'B#': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
+      'E': 4, 'Fb': 4, 'F': 5, 'E#': 5, 'F#': 6, 'Gb': 6, 'G': 7,
+      'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11, 'Cb': 11
     };
+    const SHARP_SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const FLAT_SCALE  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    // Majeur-toonsoorten met kruizen vs. mollen
+    const SHARP_KEYS = new Set(['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#']);
+    const MAJOR_INTERVALS = { 1: 0, 2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11 };
 
-    const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-    const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const NOTE_NAMES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-    // Kruis-toonsoorten in majeur: G(7), D(2), A(9), E(4), B(11), F#/Gb(6) -> gebruik #
-    const SHARP_MAJOR_KEYS = new Set([2, 4, 6, 7, 9, 11]);
-    const MAJOR_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
-    const STORAGE_KEY_SONGS = 'muziek_songbook_v1';
-    const STORAGE_KEY_SETLIST = 'muziek_songbook_setlist_v1';
-    const STORAGE_KEY_CLIENT_ID = 'muziek_google_client_id';
-    const DRIVE_FILENAME = 'muziek_songbook.json';
-
-    const state = {
-      keyRoot: 7,
-      droneOn: false,
-      singAlong: false,
-      fontSize: 15,
-      sortBy: 'title',
-      filterStatus: 'all',
-      setlistIds: [],
+    let state = {
       songs: [],
-      activeSongId: null,
-      transposeOffset: 0,
-      notationMode: 'both',
-      layoutMode: 'split',
-      ytPlayer: null,
-      ytReady: false,
-      ytLoopA: null,
-      ytLoopB: null,
-      ytLoopActive: false,
-      ytLoopTimer: null,
-      mediaRecorder: null,
-      audioChunks: [],
-      isRecording: false,
-      driveAccessToken: null,
-      driveFileId: null,
-      syncTimer: null,
-      recentRandomIds: []
+      activeId: null,
+      meezang: false,
+      fontSize: 16,
+      showMode: 'both', // 'both' | 'chords' | 'numbers'
+      playingSectionIdx: null,
+      playingFullSong: false,
+      tapTimes: [],
+      importDraft: [],
+      driveToken: null,
+      driveFileId: null
     };
 
-    /* =========================================================================
-       1. DRONE AUDIO (TONE.JS)
-       ========================================================================= */
-    const audio = {
-      initialized: false,
-      droneSynth: null,
-      async ensureReady() {
-        if (Tone.context.state !== 'running') await Tone.start();
-        if (this.initialized) return;
-        const filter = new Tone.Filter(480, 'lowpass').toDestination();
-        const vol = new Tone.Volume(-18).connect(filter);
-        this.droneSynth = new Tone.PolySynth(Tone.Synth, {
-          oscillator: { type: 'sawtooth' },
-          envelope: { attack: 1.0, decay: 0.3, sustain: 0.9, release: 1.4 }
-        }).connect(vol);
-        this.initialized = true;
-      },
-      async startDrone(root) {
-        await this.ensureReady();
-        const m = 36 + root;
-        this.droneSynth.releaseAll();
-        this.droneSynth.triggerAttack([m, m + 7, m + 12].map(n => Tone.Frequency(n, 'midi').toFrequency()));
-      },
-      stopDrone() {
-        if (this.droneSynth) this.droneSynth.releaseAll();
+    let synth = null;
+    let playbackTimers = [];
+
+    // =====================================================
+    // 2. MUZIEKTHEORIE (JUISTE # / b SPELLING)
+    // =====================================================
+    function getEffectiveKey(song) {
+      const baseSemi = NOTE_TO_SEMI[song.key] ?? 0;
+      const effSemi = (baseSemi + (Number(song.transpose) || 0) - (Number(song.capo) || 0) + 120) % 12;
+      const preferSharp = SHARP_KEYS.has(song.key) && !(Number(song.capo) && !SHARP_KEYS.has(FLAT_SCALE[effSemi]));
+      return (preferSharp ? SHARP_SCALE : FLAT_SCALE)[effSemi];
+    }
+
+    function degreeToChordName(rawToken, keyName) {
+      const tok = String(rawToken || '').trim();
+      if (!tok || tok === '%') return tok;
+      // Match optionele #/b, cijfer 1-7, en suffix (m, 7, maj7, sus4, dim, etc.)
+      const m = tok.match(/^([#b]?)([1-7])(.*)$/);
+      if (!m) return tok;
+      const acc = m[1];
+      const deg = Number(m[2]);
+      let suffix = m[3] || '';
+      const baseSemi = NOTE_TO_SEMI[keyName] ?? 0;
+      let offset = MAJOR_INTERVALS[deg] || 0;
+      if (acc === '#') offset += 1;
+      if (acc === 'b') offset -= 1;
+      const chordSemi = (baseSemi + offset + 120) % 12;
+      const useSharp = SHARP_KEYS.has(keyName);
+      const note = (useSharp ? SHARP_SCALE : FLAT_SCALE)[chordSemi];
+      return note + suffix;
+    }
+
+    // Zet "%" om naar de vorige echte maat binnen een maatreeks
+    function resolveMeasuresList(measuresStr) {
+      const parts = String(measuresStr || '').split('|').map(s => s.trim()).filter(Boolean);
+      let last = '';
+      return parts.map(p => {
+        if (p === '%') return { raw: '%', resolved: last || '1' };
+        last = p;
+        return { raw: p, resolved: p };
+      });
+    }
+
+    function nashvilleTokenToMidis(token, keyName) {
+      const chordName = degreeToChordName(token, keyName);
+      const m = chordName.match(/^([A-G][#b]?)(.*)$/);
+      if (!m) return [];
+      const rootSemi = NOTE_TO_SEMI[m[1]];
+      if (rootSemi === undefined) return [];
+      const suf = m[2].toLowerCase();
+      let intervals = [0, 4, 7];
+      if (suf.includes('dim')) intervals = [0, 3, 6];
+      else if (suf.startsWith('m') && !suf.startsWith('maj')) intervals = [0, 3, 7];
+      if (suf.includes('maj7')) intervals.push(11);
+      else if (suf.includes('7')) intervals.push(10);
+      const baseMidi = 48 + rootSemi; // rond C3
+      return intervals.map(i => baseMidi + i);
+    }
+
+    // =====================================================
+    // 3. AUDIO (TONE.JS) & TAP-TEMPO
+    // =====================================================
+    async function ensureSynth() {
+      if (typeof Tone === 'undefined') return null;
+      await Tone.start();
+      if (!synth) {
+        synth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.02, decay: 0.15, sustain: 0.35, release: 0.6 }
+        }).toDestination();
+        synth.volume.value = -8;
       }
-    };
-
-    /* =========================================================================
-       2. HULPFUNCTIES
-       ========================================================================= */
-    function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return synth;
     }
 
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const colors = {
-        success: 'bg-emerald-900/95 border-emerald-500/50 text-emerald-100',
-        error: 'bg-rose-900/95 border-rose-500/50 text-rose-100',
-        info: 'bg-studio-800/95 border-indigo-500/40 text-slate-100'
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-2xl transition-all duration-300 ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    function stopAllPlayback() {
+      playbackTimers.forEach(t => clearTimeout(t));
+      playbackTimers = [];
+      state.playingSectionIdx = null;
+      state.playingFullSong = false;
+      sbRenderSections();
+      sbUpdateFullPlayButton();
     }
 
-    function openConfirmModal(title, msg, onOk) {
-      document.getElementById('confirmModalTitle').textContent = title;
-      document.getElementById('confirmModalMsg').textContent = msg;
-      document.getElementById('confirmModalOkBtn').onclick = () => { closeConfirmModal(); onOk(); };
-      document.getElementById('confirmModal').classList.remove('hidden');
+    function sbUpdateFullPlayButton() {
+      const btn = document.getElementById('btnPlayFull');
+      if (!btn) return;
+      btn.textContent = state.playingFullSong ? '■ Stop lied' : '▶ Speel heel lied';
     }
-    function closeConfirmModal() { document.getElementById('confirmModal').classList.add('hidden'); }
 
-    /* =========================================================================
-       3. OPSLAG & STANDAARDLIEDJE
-       ========================================================================= */
-    function sbCreateDefaultSong() {
+    async function sbTogglePlaySection(idx) {
+      if (state.playingSectionIdx === idx && !state.playingFullSong) {
+        stopAllPlayback();
+        return;
+      }
+      stopAllPlayback();
+      const song = sbGetActiveSong();
+      const sec = song?.sections?.[idx];
+      if (!sec) return;
+      const s = await ensureSynth();
+      if (!s) return showToast('Audio kon niet starten.', 'error');
+
+      const keyName = getEffectiveKey(song);
+      const bpm = Math.max(40, Math.min(240, Number(song.bpm) || 100));
+      const beatsPerMeasure = Number((song.timeSig || '4/4').split('/')[0]) || 4;
+      const measureMs = (60 / bpm) * beatsPerMeasure * 1000;
+      const measures = resolveMeasuresList(sec.measures);
+      if (!measures.length) return;
+
+      state.playingSectionIdx = idx;
+      sbRenderSections();
+
+      measures.forEach((m, i) => {
+        const timer = setTimeout(() => {
+          const midis = nashvilleTokenToMidis(m.resolved, keyName);
+          const freqs = midis.map(n => Tone.Frequency(n, 'midi').toFrequency());
+          if (freqs.length) s.triggerAttackRelease(freqs, (measureMs / 1000) * 0.9);
+        }, i * measureMs);
+        playbackTimers.push(timer);
+      });
+
+      playbackTimers.push(setTimeout(() => stopAllPlayback(), measures.length * measureMs));
+    }
+
+    async function sbTogglePlayFullSong() {
+      if (state.playingFullSong) {
+        stopAllPlayback();
+        return;
+      }
+      stopAllPlayback();
+      const song = sbGetActiveSong();
+      if (!song || !song.sections?.length) return;
+      const s = await ensureSynth();
+      if (!s) return showToast('Audio kon niet starten.', 'error');
+
+      const keyName = getEffectiveKey(song);
+      const bpm = Math.max(40, Math.min(240, Number(song.bpm) || 100));
+      const beatsPerMeasure = Number((song.timeSig || '4/4').split('/')[0]) || 4;
+      const measureMs = (60 / bpm) * beatsPerMeasure * 1000;
+
+      state.playingFullSong = true;
+      sbUpdateFullPlayButton();
+
+      let cursorMs = 0;
+      song.sections.forEach((sec, sIdx) => {
+        const measures = resolveMeasuresList(sec.measures);
+        if (!measures.length) return;
+        playbackTimers.push(setTimeout(() => {
+          state.playingSectionIdx = sIdx;
+          sbRenderSections();
+        }, cursorMs));
+
+        measures.forEach(m => {
+          const t = cursorMs;
+          playbackTimers.push(setTimeout(() => {
+            const midis = nashvilleTokenToMidis(m.resolved, keyName);
+            const freqs = midis.map(n => Tone.Frequency(n, 'midi').toFrequency());
+            if (freqs.length) s.triggerAttackRelease(freqs, (measureMs / 1000) * 0.9);
+          }, t));
+          cursorMs += measureMs;
+        });
+      });
+
+      playbackTimers.push(setTimeout(() => stopAllPlayback(), cursorMs));
+    }
+
+    function sbTapTempo() {
+      const now = Date.now();
+      if (state.tapTimes.length && now - state.tapTimes[state.tapTimes.length - 1] > 2500) {
+        state.tapTimes = [];
+      }
+      state.tapTimes.push(now);
+      if (state.tapTimes.length > 6) state.tapTimes.shift();
+      if (state.tapTimes.length >= 2) {
+        let sum = 0;
+        for (let i = 1; i < state.tapTimes.length; i++) {
+          sum += state.tapTimes[i] - state.tapTimes[i - 1];
+        }
+        const avgMs = sum / (state.tapTimes.length - 1);
+        const bpm = Math.max(40, Math.min(240, Math.round(60000 / avgMs)));
+        sbUpdateSongField('bpm', bpm);
+        const input = document.getElementById('sbBpmInput');
+        if (input) input.value = bpm;
+      }
+    }
+
+    // =====================================================
+    // 4. OPSLAG & LIEDJESBEHEER
+    // =====================================================
+    function sbDefaultSong() {
       return {
-        id: 'song_' + Date.now(),
-        title: 'Voorbeeld: Pop Klassieker in G',
-        artist: 'Oefenvoorbeeld',
-        keyRoot: 7,
-        capo: 0,
+        id: 'song_demo_1',
+        title: 'Voorbeeldlied (in E)',
+        artist: 'Eigen Demo',
+        key: 'E',
+        bpm: 100,
         timeSig: '4/4',
-        bpm: 76,
-        status: 'oefenen',
-        youtubeUrl: '',
-        lastModified: Date.now(),
+        capo: 0,
+        transpose: 0,
+        status: 'Oefenen',
+        quickSchema: '[Verse 1] 1 | 5 | 6m | 4\n[Chorus] 4 | 5 | 1 | %\n[Verse 2] %',
         sections: [
-          { id: 'sec_1', name: 'Strofe 1', measures: '1 | 5 | 6m | 4 | 1 | 5 | 4 3m | 2m 1', lyrics: 'Hier staat de songtekst van de strofe.\nSchakel bovenaan de Meezang-modus aan voor samenzang!' },
-          { id: 'sec_2', name: 'Refrein', measures: '6m | 5 | 4 | 1 | 1 | 5 | 4 | 1', lyrics: 'En hier staat het refrein.\nGebruik Transponeer of Capo om direct mee te spelen.' }
+          { id: 's1', name: 'Verse 1', measures: '1 | 5 | 6m | 4', lyrics: 'Vandaag schijnt de zon weer op het plein\nIedereen lacht en wil hier zijn' },
+          { id: 's2', name: 'Chorus', measures: '4 | 5 | 1 | %', lyrics: 'Oh, zing maar mee met dit refrein\nSamen voelen we ons fijn' },
+          { id: 's3', name: 'Solo', measures: '1 | 5 | 6m | 4', lyrics: '', isInstrumental: true }
         ],
-        riffs: [{ id: 'riff_1', name: 'Intro Melodie', notes: '5 - 5 - 5 - 6 | 3 - 5 - 5 - 1', loopA: null, loopB: null }],
-        audioMemos: []
+        lastModified: Date.now()
       };
     }
 
     function sbLoadLocal() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_SONGS);
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed) && parsed.length) {
             state.songs = parsed;
-            state.activeSongId = parsed[0].id;
+            state.activeId = parsed[0].id;
+            return;
           }
         }
-        const slRaw = localStorage.getItem(STORAGE_KEY_SETLIST);
-        if (slRaw) state.setlistIds = JSON.parse(slRaw) || [];
-      } catch (e) { console.error(e); }
-
-      if (state.songs.length === 0) {
-        const demo = sbCreateDefaultSong();
-        state.songs = [demo];
-        state.activeSongId = demo.id;
-        sbSaveLocal(false);
-      }
+      } catch (e) {}
+      state.songs = [sbDefaultSong()];
+      state.activeId = state.songs[0].id;
+      sbSaveLocal();
     }
 
-    function sbSaveLocal(triggerDriveSync = true) {
+    function sbSaveLocal() {
       try {
-        localStorage.setItem(STORAGE_KEY_SONGS, JSON.stringify(state.songs));
-        localStorage.setItem(STORAGE_KEY_SETLIST, JSON.stringify(state.setlistIds));
-        updateSyncBadge(state.driveAccessToken ? 'pending' : 'local');
-        if (triggerDriveSync && state.driveAccessToken) {
-          clearTimeout(state.syncTimer);
-          state.syncTimer = setTimeout(() => driveSyncNow(), 1800);
-        }
-      } catch (e) {
-        showToast('Lokale opslag bijna vol.', 'error');
-      }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.songs));
+      } catch (e) {}
     }
 
     function sbGetActiveSong() {
-      return state.songs.find(s => s.id === state.activeSongId) || null;
+      return state.songs.find(s => s.id === state.activeId) || state.songs[0] || null;
     }
 
-    function sbUpdateField(field, val) {
+    function sbSelectSong(id) {
+      stopAllPlayback();
+      state.activeId = id;
+      sbRenderList();
+      sbRenderDetail();
+    }
+
+    function sbNewSong() {
+      stopAllPlayback();
+      const s = {
+        id: 'song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        title: 'Nieuw liedje',
+        artist: '',
+        key: 'G',
+        bpm: 100,
+        timeSig: '4/4',
+        capo: 0,
+        transpose: 0,
+        status: 'Uitzoeken',
+        quickSchema: '',
+        sections: [
+          { id: 'sec_' + Date.now(), name: 'Verse 1', measures: '1 | 4 | 5 | 1', lyrics: '' }
+        ],
+        lastModified: Date.now()
+      };
+      state.songs.unshift(s);
+      state.activeId = s.id;
+      sbSaveLocal();
+      sbRenderList();
+      sbRenderDetail();
+      showToast('Nieuw liedje aangemaakt.', 'success');
+    }
+
+    function sbDeleteSong(id) {
+      if (state.songs.length <= 1) return showToast('Minstens 1 liedje nodig.', 'info');
+      state.songs = state.songs.filter(s => s.id !== id);
+      if (state.activeId === id) state.activeId = state.songs[0].id;
+      sbSaveLocal();
+      sbRenderList();
+      sbRenderDetail();
+      showToast('Liedje verwijderd.', 'info');
+    }
+
+    function sbUpdateSongField(field, val) {
       const song = sbGetActiveSong();
       if (!song) return;
       song[field] = val;
       song.lastModified = Date.now();
       sbSaveLocal();
-      if (['title', 'artist', 'keyRoot', 'timeSig', 'bpm', 'status'].includes(field)) sbRenderList();
-      if (field === 'keyRoot') sbUpdateDroneUI();
+      if (['title', 'artist', 'key', 'status'].includes(field)) sbRenderList();
+      if (['key', 'capo', 'transpose'].includes(field)) sbRenderSections();
     }
 
-    /* =========================================================================
-       4. MEEZANG-MODUS, SETLIST & RANDOMIZER
-       ========================================================================= */
-    function sbToggleSingAlong() {
-      state.singAlong = !state.singAlong;
-      const listPanel = document.getElementById('sbListPanel');
-      const detailPanel = document.getElementById('sbDetailPanel');
-      const toolsRow = document.getElementById('sbToolsRow');
-      const bar = document.getElementById('sbSingAlongBar');
-      const btn = document.getElementById('singAlongToggleBtn');
-
-      listPanel.classList.toggle('hidden', state.singAlong);
-      toolsRow.classList.toggle('hidden', state.singAlong);
-      bar.classList.toggle('hidden', !state.singAlong);
-      detailPanel.className = state.singAlong ? 'lg:col-span-12 space-y-4 max-w-4xl mx-auto w-full' : 'lg:col-span-8 space-y-4';
-      document.querySelectorAll('.sb-edit-only').forEach(el => el.classList.toggle('hidden', state.singAlong));
-
-      btn.textContent = state.singAlong ? 'Sluit Meezang-modus' : 'Meezang-modus';
-      btn.className = state.singAlong
-        ? 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold transition cursor-pointer'
-        : 'px-3 py-1.5 rounded-xl bg-studio-900 border border-slate-700 hover:border-emerald-500/60 text-xs font-semibold text-slate-200 transition cursor-pointer';
-
-      sbRenderSections();
-    }
-
-    function sbChangeFontSize(delta) {
-      state.fontSize = Math.max(12, Math.min(28, state.fontSize + delta * 2));
-      sbRenderSections();
-    }
-
-    function sbToggleInSetlist(songId = null) {
-      const id = songId || state.activeSongId;
-      if (!id) return;
-      if (state.setlistIds.includes(id)) {
-        state.setlistIds = state.setlistIds.filter(x => x !== id);
-        showToast('Verwijderd uit setlist.', 'info');
-      } else {
-        state.setlistIds.push(id);
-        showToast('Toegevoegd aan setlist!', 'success');
-      }
-      sbSaveLocal(false);
-      sbRenderList();
-      sbUpdateSetlistBtnUI();
-    }
-
-    function sbUpdateSetlistBtnUI() {
-      const btn = document.getElementById('sbSetlistBtn');
-      const countEl = document.getElementById('sbSetlistCount');
-      if (countEl) countEl.textContent = state.setlistIds.length;
-      if (!btn || !state.activeSongId) return;
-      const inList = state.setlistIds.includes(state.activeSongId);
-      btn.textContent = inList ? '✓ In Setlist' : '+ Setlist';
-      btn.className = inList
-        ? 'px-3 py-2 rounded-xl bg-emerald-600/25 border border-emerald-500/50 text-emerald-300 text-xs font-bold transition cursor-pointer'
-        : 'px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer';
-    }
-
-    function sbNavigateSession(dir) {
-      const pool = state.setlistIds.length > 0
-        ? state.songs.filter(s => state.setlistIds.includes(s.id))
-        : state.songs;
-      if (pool.length === 0) return;
-      const idx = pool.findIndex(s => s.id === state.activeSongId);
-      const nextIdx = (idx + dir + pool.length) % pool.length;
-      sbSelectSong(pool[nextIdx].id);
-    }
-
-    function sbOpenRandomSong() {
-      const pool = sbGetFilteredSongs();
-      if (pool.length === 0) {
-        showToast('Geen liedjes beschikbaar om te loten.', 'info');
-        return;
-      }
-      let candidates = pool.filter(s => !state.recentRandomIds.includes(s.id));
-      if (candidates.length === 0) {
-        state.recentRandomIds = [];
-        candidates = pool;
-      }
-      const picked = candidates[Math.floor(Math.random() * candidates.length)];
-      state.recentRandomIds.push(picked.id);
-      if (state.recentRandomIds.length > Math.min(5, Math.floor(pool.length / 2))) {
-        state.recentRandomIds.shift();
-      }
-      sbSelectSong(picked.id);
-      showToast(`Geloot: ${picked.title}`, 'success');
-    }
-
-    /* =========================================================================
-       5. LIJST, FILTEREN, SORTEREN & OVERZICHTSTABEL
-       ========================================================================= */
-    function sbSetFilter(st) {
-      state.filterStatus = st;
-      ['all', 'session', 'uitzoeken', 'oefenen', 'beheerst'].forEach(k => {
-        const b = document.getElementById(`sbFilt-${k}`);
-        if (b) {
-          b.className = k === st
-            ? 'sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 cursor-pointer'
-            : 'sb-filt-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer';
-        }
-        const ovB = document.getElementById(`sbOvFilt-${k}`);
-        if (ovB) {
-          ovB.className = k === st
-            ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 cursor-pointer'
-            : 'px-2.5 py-1 rounded-lg text-[11px] font-medium bg-studio-950 text-slate-400 border border-slate-800 hover:text-white cursor-pointer';
-        }
-      });
-      sbRenderList();
-    }
-
-    function sbSetSort(sortKey) {
-      state.sortBy = sortKey;
-      ['title', 'artist', 'recent'].forEach(k => {
-        const b = document.getElementById(`sbSort-${k}`);
-        if (!b) return;
-        b.className = k === sortKey
-          ? 'px-2 py-0.5 rounded bg-studio-800 text-indigo-300 font-semibold cursor-pointer'
-          : 'px-2 py-0.5 rounded bg-studio-950 text-slate-400 hover:text-white cursor-pointer';
-      });
-      sbRenderList();
-    }
-
-    function sbGetFilteredSongs(customQuery = null) {
-      const q = (customQuery !== null ? customQuery : (document.getElementById('sbSearchInput')?.value || '')).trim().toLowerCase();
-      const list = state.songs.filter(song => {
-        if (state.filterStatus === 'session' && !state.setlistIds.includes(song.id)) return false;
-        if (['uitzoeken', 'oefenen', 'beheerst'].includes(state.filterStatus) && song.status !== state.filterStatus) return false;
-        if (!q) return true;
-        const allMeasures = (song.sections || []).map(s => s.measures).join(' ').toLowerCase();
-        return (song.title || '').toLowerCase().includes(q)
-          || (song.artist || '').toLowerCase().includes(q)
-          || NOTE_NAMES[song.keyRoot || 0].toLowerCase().includes(q)
-          || allMeasures.includes(q);
-      });
-      return list.sort((a, b) => {
-        if (state.sortBy === 'artist') return (a.artist || '').localeCompare(b.artist || '', 'nl');
-        if (state.sortBy === 'recent') return (b.lastModified || 0) - (a.lastModified || 0);
-        return (a.title || '').localeCompare(b.title || '', 'nl');
-      });
-    }
-
-    function sbRenderList() {
-      const container = document.getElementById('sbSongList');
-      const filtered = sbGetFilteredSongs();
-      document.getElementById('sbCountLabel').textContent = `${filtered.length} van ${state.songs.length} liedje(s)`;
-      sbUpdateSetlistBtnUI();
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-6">Geen liedjes gevonden.</div>`;
-        return;
-      }
-      const statusMeta = {
-        uitzoeken: { label: 'Uitzoeken', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-        oefenen: { label: 'Oefenen', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
-        beheerst: { label: 'In de vingers', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' }
-      };
-      container.innerHTML = filtered.map(song => {
-        const active = song.id === state.activeSongId;
-        const st = statusMeta[song.status] || statusMeta.uitzoeken;
-        const inSl = state.setlistIds.includes(song.id);
-        return `
-          <button onclick="sbSelectSong('${song.id}')" class="w-full text-left p-3 rounded-xl border transition cursor-pointer ${active ? 'bg-indigo-600/15 border-indigo-500/60 shadow-md' : 'bg-studio-950/70 border-slate-800 hover:border-slate-700'}">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-sm font-bold text-white truncate">${inSl ? '<span class="text-emerald-400 mr-1">★</span>' : ''}${escapeHtml(song.title || 'Naamloos')}</div>
-                <div class="text-xs text-slate-400 truncate">${escapeHtml(song.artist || 'Onbekende artiest')}</div>
-              </div>
-              <span class="shrink-0 px-2 py-0.5 rounded-lg bg-studio-800 text-xs font-extrabold text-indigo-300">${NOTE_NAMES[song.keyRoot || 0]}</span>
-            </div>
-            <div class="flex items-center justify-between mt-2">
-              <span class="text-[10px] px-2 py-0.5 rounded-full border ${st.cls} font-semibold">${st.label}</span>
-              <span class="text-[10px] text-slate-500">${song.timeSig || '4/4'} · ${song.bpm || 80} BPM</span>
-            </div>
-          </button>`;
-      }).join('');
-    }
-
-    function sbToggleOverviewModal() {
-      const m = document.getElementById('overviewModal');
-      m.classList.toggle('hidden');
-      if (!m.classList.contains('hidden')) {
-        const mainQ = document.getElementById('sbSearchInput')?.value || '';
-        const ovInput = document.getElementById('sbOverviewSearchInput');
-        if (ovInput && !ovInput.value && mainQ) ovInput.value = mainQ;
-        sbRenderOverviewTable();
-      }
-    }
-
-    function sbRenderOverviewTable() {
-      const tbody = document.getElementById('sbOverviewTableBody');
-      const ovCountEl = document.getElementById('sbOvSetlistCount');
-      if (ovCountEl) ovCountEl.textContent = state.setlistIds.length;
-      const ovQ = document.getElementById('sbOverviewSearchInput')?.value || '';
-      const rows = sbGetFilteredSongs(ovQ);
-      if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-xs text-slate-500">Geen liedjes gevonden voor "${escapeHtml(ovQ)}".</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = rows.map(s => {
-        const inSl = state.setlistIds.includes(s.id);
-        return `
-          <tr class="hover:bg-studio-800/40">
-            <td class="p-3 font-semibold text-white">${escapeHtml(s.title || 'Naamloos')}</td>
-            <td class="p-3 text-slate-300">${escapeHtml(s.artist || '—')}</td>
-            <td class="p-3 font-bold text-indigo-300">${NOTE_NAMES[s.keyRoot || 0]}</td>
-            <td class="p-3 text-slate-400 capitalize">${escapeHtml(s.status || 'uitzoeken')}</td>
-            <td class="p-3 text-right space-x-1 whitespace-nowrap">
-              <button onclick="sbToggleInSetlist('${s.id}'); sbRenderOverviewTable();" class="px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${inSl ? 'bg-emerald-600/25 text-emerald-300' : 'bg-studio-800 text-slate-300'}">${inSl ? '★ Setlist' : '+ Setlist'}</button>
-              <button onclick="sbSelectSong('${s.id}'); sbToggleOverviewModal();" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer">Open</button>
-            </td>
-          </tr>`;
-      }).join('');
-    }
-
-    /* =========================================================================
-       6. DETAIL, NASHVILLE MATEN, RIFFS & DRONE
-       ========================================================================= */
-    function sbSelectSong(id) {
-      state.activeSongId = id;
-      state.transposeOffset = 0;
-      ytResetLoopState();
-      sbRenderList();
-      sbRenderDetail();
-    }
-
-    function sbRenderDetail() {
+    // =====================================================
+    // 5. SNEL [ONDERDEEL] SCHEMA MET % OVERDRAGEN
+    // =====================================================
+    function sbApplyQuickSchema() {
       const song = sbGetActiveSong();
-      const emptyEl = document.getElementById('sbEmptyState');
-      const editorEl = document.getElementById('sbEditorContainer');
-      if (!song) {
-        emptyEl.classList.remove('hidden');
-        editorEl.classList.add('hidden');
-        return;
-      }
-      emptyEl.classList.add('hidden');
-      editorEl.classList.remove('hidden');
+      if (!song) return;
+      const raw = (song.quickSchema || '').trim();
+      if (!raw) return showToast('Vul eerst een [Onderdeel]-schema in.', 'info');
 
-      document.getElementById('sbTitleInput').value = song.title || '';
-      document.getElementById('sbArtistInput').value = song.artist || '';
-      document.getElementById('sbKeySelect').value = song.keyRoot ?? 7;
-      document.getElementById('sbCapoSelect').value = song.capo ?? 0;
-      document.getElementById('sbTimeSigSelect').value = song.timeSig || '4/4';
-      document.getElementById('sbBpmInput').value = song.bpm || 80;
-      document.getElementById('sbStatusSelect').value = song.status || 'uitzoeken';
-      document.getElementById('sbTransposeLabel').textContent = state.transposeOffset === 0 ? '0' : `${state.transposeOffset > 0 ? '+' : ''}${state.transposeOffset}`;
-      document.getElementById('sbYoutubeInput').value = song.youtubeUrl || '';
+      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      const historyByBase = {};
 
-      sbSetNotationMode(state.notationMode);
-      sbSetLayoutMode(state.layoutMode);
-      sbRenderRiffs();
-      sbRenderAudioMemos();
-      sbLoadYouTubeFromSong(song.youtubeUrl);
-      sbUpdateDroneUI();
-      sbUpdateSetlistBtnUI();
-    }
+      lines.forEach(line => {
+        const m = line.match(/^\[([^\]]+)\]\s*(.*)$/);
+        if (!m) return;
+        const name = m[1].trim();
+        let measures = m[2].trim();
+        const baseKey = name.replace(/\s*\d+$/, '').trim().toLowerCase();
+        if (measures === '%' && historyByBase[baseKey]) {
+          measures = historyByBase[baseKey];
+        } else if (measures) {
+          historyByBase[baseKey] = measures;
+        }
+        parsed.push({ name, measures });
+      });
 
-    function nashvilleTokenToChord(token, keyRoot, transposeOffset, capo) {
-      const clean = token.trim();
-      const match = clean.match(/^([b#]?)([1-7])(.*)$/);
-      if (!match) return clean;
-      const [, acc, degStr, suffix] = match;
-      let semi = MAJOR_INTERVALS[Number(degStr) - 1];
-      if (acc === 'b') semi -= 1;
-      if (acc === '#') semi += 1;
-      const effectiveRoot = (keyRoot + transposeOffset - capo + 24) % 12;
-      const scaleNotes = SHARP_MAJOR_KEYS.has(effectiveRoot) ? NOTE_NAMES_SHARP : NOTE_NAMES_FLAT;
-      return `${scaleNotes[(effectiveRoot + semi + 12) % 12]}${suffix}`;
-    }
+      if (!parsed.length) return showToast('Geen [Onderdeel]-regels herkend.', 'error');
 
-    function resolveMeasureRepeats(measuresStr) {
-      const rawBars = (measuresStr || '').split('|').map(b => b.trim()).filter(Boolean);
-      const resolved = [];
-      rawBars.forEach((bar) => {
-        if (bar === '%') {
-          resolved.push({ display: '%', effective: resolved.length ? resolved[resolved.length - 1].effective : '%' });
+      let updated = 0;
+      parsed.forEach(p => {
+        const match = song.sections.find(s => s.name.trim().toLowerCase() === p.name.toLowerCase());
+        if (match) {
+          if (p.measures) match.measures = p.measures;
+          updated++;
         } else {
-          resolved.push({ display: bar, effective: bar });
+          song.sections.push({
+            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: p.name,
+            measures: p.measures || '1 | 4 | 5 | 1',
+            lyrics: ''
+          });
+          updated++;
         }
       });
-      return resolved;
-    }
 
-    function renderNashvilleMeasureLine(measuresStr, keyRoot) {
-      const capo = sbGetActiveSong()?.capo || 0;
-      const bars = resolveMeasureRepeats(measuresStr);
-      if (bars.length === 0) return `<div class="text-xs text-slate-500 italic py-1">Geen maten ingevuld.</div>`;
-      const cells = bars.map(barObj => {
-        const isRepeatBar = barObj.display === '%';
-        const effectiveTokens = barObj.effective.split(/\s+/).filter(Boolean);
-        const content = isRepeatBar
-          ? (() => {
-              const effChord = effectiveTokens.map(t => nashvilleTokenToChord(t, keyRoot, state.transposeOffset, capo)).join(' · ');
-              if (state.notationMode === 'numbers') return `<span class="font-extrabold text-amber-300" style="font-size:${state.fontSize}px">%</span>`;
-              if (state.notationMode === 'chords') return `<span class="font-extrabold text-amber-300" style="font-size:${state.fontSize}px">%</span>`;
-              return `<span class="inline-flex flex-col items-center leading-tight"><span class="font-extrabold text-amber-300" style="font-size:${state.fontSize}px">%</span><span class="text-[11px] font-semibold text-emerald-300/70">${escapeHtml(effChord)}</span></span>`;
-            })()
-          : effectiveTokens.map(tok => {
-              const chord = nashvilleTokenToChord(tok, keyRoot, state.transposeOffset, capo);
-              if (state.notationMode === 'numbers') return `<span class="font-extrabold text-indigo-300" style="font-size:${state.fontSize}px">${escapeHtml(tok)}</span>`;
-              if (state.notationMode === 'chords') return `<span class="font-extrabold text-emerald-300" style="font-size:${state.fontSize}px">${escapeHtml(chord)}</span>`;
-              return `<span class="inline-flex flex-col items-center leading-tight"><span class="font-extrabold text-indigo-300" style="font-size:${state.fontSize}px">${escapeHtml(tok)}</span><span class="text-[11px] font-semibold text-emerald-300/90">${escapeHtml(chord)}</span></span>`;
-            }).join('<span class="text-slate-600 mx-1">·</span>');
-        return `<div class="bg-studio-900 border border-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-center gap-1 min-h-[46px]">${content}</div>`;
-      }).join('');
-      return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${cells}</div>`;
-    }
-
-    function sbRenderSections() {
-      const song = sbGetActiveSong();
-      const container = document.getElementById('sbSectionsContainer');
-      if (!song) return;
-      if (!song.sections || song.sections.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-4">Nog geen onderdelen.</div>`;
-        return;
-      }
-      const showMaten = state.layoutMode === 'nashville' || state.layoutMode === 'split';
-      const showLyrics = state.layoutMode === 'lyrics' || state.layoutMode === 'split';
-
-      container.innerHTML = song.sections.map((sec, idx) => {
-        const isInst = !!sec.isInstrumental;
-        return `
-        <div class="${isInst ? 'bg-amber-950/20 border-amber-500/30' : 'bg-studio-950/60 border-slate-800'} border rounded-2xl p-3.5 sm:p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            ${state.singAlong
-              ? `<div class="text-sm font-bold ${isInst ? 'text-amber-300' : 'text-indigo-300'}">${isInst ? '🎸 ' : ''}${escapeHtml(sec.name)}</div>`
-              : `<input type="text" value="${escapeHtml(sec.name)}" oninput="sbUpdateSection(${idx}, 'name', this.value)" placeholder="Onderdeel (bijv. Strofe, Refrein, Brug)" class="flex-1 min-w-[140px] bg-transparent text-sm font-bold ${isInst ? 'text-amber-300' : 'text-indigo-300'} placeholder-slate-500 focus:outline-none focus:bg-studio-900 rounded-lg px-2 py-0.5 -ml-2 transition" />`
-            }
-            <div class="sb-edit-only flex items-center gap-1 flex-wrap">
-              <button onclick="sbCopyChordsToNext(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 hover:text-white hover:bg-studio-800 rounded cursor-pointer" title="Kopieer alleen de akkoorden naar het volgende onderdeel (tekst blijft behouden)">♫ Akkoorden ↓</button>
-              <button onclick="sbDuplicateSection(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-indigo-300 hover:text-white hover:bg-studio-800 rounded cursor-pointer" title="Herneem / dupliceer dit onderdeel met akkoorden en tekst">⧉ Alles</button>
-              <button onclick="sbMoveSection(${idx}, -1)" class="p-1 text-xs text-slate-500 hover:text-white cursor-pointer" title="Omhoog">↑</button>
-              <button onclick="sbMoveSection(${idx}, 1)" class="p-1 text-xs text-slate-500 hover:text-white cursor-pointer" title="Omlaag">↓</button>
-              <button onclick="sbDeleteSection(${idx})" class="p-1 text-xs text-slate-500 hover:text-rose-400 cursor-pointer" title="Verwijder">✕</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 ${state.layoutMode === 'split' && !state.singAlong && !isInst ? 'md:grid-cols-2' : ''} gap-3">
-            ${showMaten ? `
-              <div class="space-y-2">
-                ${renderNashvilleMeasureLine(sec.measures, song.keyRoot)}
-                ${state.singAlong ? '' : `<input type="text" value="${escapeHtml(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value, true)" placeholder="1 | 5 | % | 4" class="w-full bg-studio-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500" />`}
-              </div>` : ''}
-            ${isInst
-              ? `<div class="text-xs font-semibold text-amber-300/90 italic py-1">[ ${escapeHtml(sec.name || 'Solo / Instrumentaal')} ]</div>`
-              : (showLyrics ? `
-                <div>
-                  ${state.singAlong
-                    ? `<div class="whitespace-pre-wrap text-slate-100 leading-relaxed font-medium" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '—')}</div>`
-                    : `<textarea rows="1" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';sbUpdateSection(${idx}, 'lyrics', this.value)" placeholder="Songtekst..." class="w-full min-h-[100px] overflow-hidden resize-none bg-studio-900/80 border border-slate-800 rounded-xl p-3 text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics)}</textarea>`}
-                </div>` : '')}
-          </div>
-        </div>`;
-      }).join('');
-      container.querySelectorAll('textarea').forEach(ta => {
-        ta.style.height = 'auto';
-        ta.style.height = ta.scrollHeight + 'px';
-      });
-    }
-
-    function sbAddSection() {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      const presets = ['Intro', 'Strofe', 'Pre-Chorus', 'Refrein', 'Brug', 'Outro'];
-      if (!song.sections) song.sections = [];
-      song.sections.push({
-        id: 'sec_' + Date.now(),
-        name: presets[song.sections.length % presets.length],
-        measures: '1 | 4 | 5 | 1',
-        lyrics: ''
-      });
       song.lastModified = Date.now();
       sbSaveLocal();
       sbRenderSections();
+      showToast(`${updated} onderdeel/onderdelen bijgewerkt vanuit schema (tekst behouden).`, 'success');
     }
 
-    function sbAddSoloSection() {
+    // =====================================================
+    // 6. ONDERDEEL-ACTIES (KOPIEER, DUPLICEER, SOLO, SPLITS)
+    // =====================================================
+    function sbAddSection(isInstrumental = false) {
       const song = sbGetActiveSong();
       if (!song) return;
-      if (!song.sections) song.sections = [];
       song.sections.push({
-        id: 'sec_' + Date.now(),
-        name: 'Solo / Intermezzo',
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: isInstrumental ? 'Solo / Intermezzo' : `Onderdeel ${song.sections.length + 1}`,
         measures: '1 | 4 | 5 | 1',
         lyrics: '',
-        isInstrumental: true
+        isInstrumental: !!isInstrumental
       });
       song.lastModified = Date.now();
       sbSaveLocal();
       sbRenderSections();
-      showToast('Solo / Intermezzo toegevoegd.', 'success');
+    }
+
+    function sbUpdateSection(idx, field, val) {
+      const song = sbGetActiveSong();
+      if (!song?.sections?.[idx]) return;
+      song.sections[idx][field] = val;
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      if (field === 'measures') {
+        const preview = document.getElementById(`sbMeasurePreview-${idx}`);
+        if (preview) preview.innerHTML = renderMeasuresLine(val, getEffectiveKey(song));
+      }
     }
 
     function sbCopyChordsToNext(idx) {
       const song = sbGetActiveSong();
-      if (!song?.sections?.[idx]) return;
-      const srcMeasures = song.sections[idx].measures || '';
-      const next = song.sections[idx + 1];
-      if (!next) {
-        song.sections.push({
+      const src = song?.sections?.[idx];
+      const next = song?.sections?.[idx + 1];
+      if (!src) return;
+      if (!next) return showToast('Er is geen volgend onderdeel onder dit blok.', 'info');
+      next.measures = src.measures;
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+      showToast(`Akkoorden gekopieerd naar "${next.name}" (tekst behouden).`, 'success');
+    }
+
+    function sbDuplicateSection(idx) {
+      const song = sbGetActiveSong();
+      const src = song?.sections?.[idx];
+      if (!src) return;
+      song.sections.splice(idx + 1, 0, {
+        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: src.name,
+        measures: src.measures,
+        lyrics: src.lyrics,
+        isInstrumental: !!src.isInstrumental
+      });
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+      showToast(`"${src.name}" gedupliceerd.`, 'success');
+    }
+
+    function sbSplitSection(idx) {
+      const song = sbGetActiveSong();
+      const src = song?.sections?.[idx];
+      if (!src) return;
+      const ta = document.getElementById(`sbSecLyrics-${idx}`);
+      const fullText = src.lyrics || '';
+      let splitPos = (ta && ta.selectionStart > 0 && ta.selectionStart < fullText.length) ? ta.selectionStart : -1;
+
+      if (splitPos === -1) {
+        const lines = fullText.split('\n');
+        if (lines.length < 2) return showToast('Zet je cursor op de plek waar je wilt splitsen.', 'info');
+        const mid = Math.ceil(lines.length / 2);
+        src.lyrics = lines.slice(0, mid).join('\n').trim();
+        song.sections.splice(idx + 1, 0, {
           id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          name: `${song.sections[idx].name} (vervolg)`,
-          measures: srcMeasures,
-          lyrics: ''
+          name: `${src.name || 'Onderdeel'} (2)`,
+          measures: src.measures || '1 | 4 | 5 | 1',
+          lyrics: lines.slice(mid).join('\n').trim()
         });
-        showToast('Nieuw onderdeel aangemaakt met gekopieerde akkoorden.', 'success');
       } else {
-        next.measures = srcMeasures;
-        showToast(`Akkoorden gekopieerd naar "${next.name}".`, 'success');
+        src.lyrics = fullText.slice(0, splitPos).trim();
+        song.sections.splice(idx + 1, 0, {
+          id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name: `${src.name || 'Onderdeel'} (2)`,
+          measures: src.measures || '1 | 4 | 5 | 1',
+          lyrics: fullText.slice(splitPos).trim()
+        });
       }
       song.lastModified = Date.now();
       sbSaveLocal();
       sbRenderSections();
-    }
-
-    function sbApplyQuickChordSchema() {
-      const song = sbGetActiveSong();
-      const inputEl = document.getElementById('sbQuickChordSchemaInput');
-      const raw = (inputEl?.value || '').trim();
-      if (!song || !raw) {
-        showToast('Typ eerst een schema met [Onderdeel].', 'info');
-        return;
-      }
-      if (!song.sections) song.sections = [];
-
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const parsed = [];
-      let lastMeasuresByBaseName = new Map();
-      let lastMeasures = '';
-
-      lines.forEach(line => {
-        const m = line.match(/^\[([^\]]+)\]\s*(.*)$/);
-        if (m) {
-          const name = m[1].trim();
-          let measures = m[2].trim();
-          const baseName = name.replace(/\s*\d+$/, '').toLowerCase();
-          if (measures === '%' || measures === '') {
-            measures = lastMeasuresByBaseName.get(baseName) || lastMeasures || '';
-          }
-          if (measures) {
-            lastMeasuresByBaseName.set(baseName, measures);
-            lastMeasures = measures;
-          }
-          parsed.push({ name, measures });
-        }
-      });
-
-      if (parsed.length === 0) {
-        showToast('Geen geldige [Onderdeel]-regels gevonden.', 'info');
-        return;
-      }
-
-      let updatedCount = 0;
-      let addedCount = 0;
-
-      parsed.forEach(item => {
-        const target = song.sections.find(s => (s.name || '').trim().toLowerCase() === item.name.toLowerCase());
-        if (target) {
-          target.measures = item.measures;
-          updatedCount++;
-        } else {
-          song.sections.push({
-            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-            name: item.name,
-            measures: item.measures,
-            lyrics: '',
-            isInstrumental: /solo|intermezzo|instrumentaal|intro|outro/i.test(item.name)
-          });
-          addedCount++;
-        }
-      });
-
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      sbRenderSections();
-      showToast(`Schema verwerkt: ${updatedCount} bijgewerkt, ${addedCount} toegevoegd.`, 'success');
-    }
-
-    function sbTranspose(delta) {
-      state.transposeOffset = (state.transposeOffset + delta + 12) % 12;
-      if (state.transposeOffset > 6) state.transposeOffset -= 12;
-      const song = sbGetActiveSong();
-      const targetKey = NOTE_NAMES[((song?.keyRoot || 0) + state.transposeOffset + 12) % 12];
-      document.getElementById('sbTransposeLabel').textContent = state.transposeOffset === 0 ? '0' : `${state.transposeOffset > 0 ? '+' : ''}${state.transposeOffset} (${targetKey})`;
-      sbRenderSections();
-      sbUpdateDroneUI();
-    }
-
-    function sbSetNotationMode(mode) {
-      state.notationMode = mode;
-      ['numbers', 'both', 'chords'].forEach(m => {
-        const b = document.getElementById(`sbNot-${m}`);
-        b.className = m === mode ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white cursor-pointer' : 'px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white cursor-pointer';
-      });
-      sbRenderSections();
-    }
-
-    function sbSetLayoutMode(mode) {
-      state.layoutMode = mode;
-      ['nashville', 'lyrics', 'split'].forEach(m => {
-        const b = document.getElementById(`sbLay-${m}`);
-        b.className = m === mode ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer' : 'px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white cursor-pointer';
-      });
-      sbRenderSections();
-    }
-
-    function sbUpdateSection(idx, field, val, rerenderGrid = false) {
-      const song = sbGetActiveSong();
-      if (!song || !song.sections?.[idx]) return;
-      song.sections[idx][field] = val;
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      if (rerenderGrid) {
-        const container = document.getElementById('sbSectionsContainer');
-        const card = container?.children[idx];
-        const gridWrapper = card?.querySelector('.space-y-2');
-        if (gridWrapper?.firstElementChild) {
-          const temp = document.createElement('div');
-          temp.innerHTML = renderNashvilleMeasureLine(val, song.keyRoot);
-          gridWrapper.replaceChild(temp.firstElementChild, gridWrapper.firstElementChild);
-        }
-      }
+      showToast('Onderdeel gesplitst.', 'success');
     }
 
     function sbMoveSection(idx, dir) {
       const song = sbGetActiveSong();
-      if (!song?.sections) return;
       const target = idx + dir;
-      if (target < 0 || target >= song.sections.length) return;
-      const [item] = song.sections.splice(idx, 1);
-      song.sections.splice(target, 0, item);
+      if (!song || target < 0 || target >= song.sections.length) return;
+      [song.sections[idx], song.sections[target]] = [song.sections[target], song.sections[idx]];
       song.lastModified = Date.now();
       sbSaveLocal();
       sbRenderSections();
@@ -1266,671 +647,449 @@
 
     function sbDeleteSection(idx) {
       const song = sbGetActiveSong();
-      if (!song?.sections) return;
+      if (!song) return;
       song.sections.splice(idx, 1);
       song.lastModified = Date.now();
       sbSaveLocal();
       sbRenderSections();
     }
 
-    function sbDuplicateSection(idx) {
-      const song = sbGetActiveSong();
-      const src = song?.sections?.[idx];
-      if (!src) return;
-      const copy = {
-        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        name: src.name,
-        measures: src.measures,
-        lyrics: src.lyrics,
-        isInstrumental: !!src.isInstrumental
-      };
-      song.sections.splice(idx + 1, 0, copy);
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      sbRenderSections();
-      showToast(`"${src.name}" hernomen (met akkoorden).`, 'success');
+    // =====================================================
+    // 7. CONTROLEER & SPLITS IMPORT MODAL
+    // =====================================================
+    function openImportModal() {
+      document.getElementById('importModal').classList.remove('hidden');
+      analyzeImportText();
+    }
+    function closeImportModal() {
+      document.getElementById('importModal').classList.add('hidden');
     }
 
-    function sbRenderRiffs() {
-      const song = sbGetActiveSong();
-      const container = document.getElementById('sbRiffsContainer');
-      if (!container) return;
-      if (!song?.riffs?.length) {
-        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-5 border border-dashed border-slate-800 rounded-xl">Nog geen riffs of melodieën opgeslagen.</div>`;
+    function analyzeImportText() {
+      const raw = document.getElementById('importRawInput').value.replace(/\r\n/g, '\n').trim();
+      if (!raw) {
+        state.importDraft = [];
+        renderImportDraft();
         return;
       }
-      container.innerHTML = song.riffs.map((r, idx) => `
-        <div class="bg-studio-950 border border-slate-800 rounded-xl p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <input type="text" value="${escapeHtml(r.name)}" oninput="sbUpdateRiff(${idx}, 'name', this.value)" class="bg-transparent text-xs font-bold text-emerald-300 focus:outline-none focus:bg-studio-900 rounded px-1.5 py-0.5 -ml-1.5" placeholder="Naam (bijv. Intro Riff)" />
-            <div class="flex items-center gap-1.5">
-              ${r.loopA !== null && r.loopB !== null ? `<button onclick="ytJumpToSavedLoop(${r.loopA}, ${r.loopB})" class="px-2 py-0.5 rounded-lg bg-indigo-600/25 border border-indigo-500/40 text-indigo-300 text-[10px] font-bold cursor-pointer">▶ ${formatTimeSec(r.loopA)}–${formatTimeSec(r.loopB)}</button>` : ''}
-              <button onclick="sbDeleteRiff(${idx})" class="text-xs text-slate-500 hover:text-rose-400 cursor-pointer">✕</button>
+      const blocks = raw.split(/\n\s*\n+/);
+      state.importDraft = blocks.map((block, idx) => {
+        const lines = block.split('\n').map(l => l.trimEnd()).filter(Boolean);
+        let name = `Onderdeel ${idx + 1}`;
+        let bodyLines = lines;
+        if (lines.length && /^\[.*\]$/.test(lines[0].trim())) {
+          name = lines[0].trim().slice(1, -1).trim() || name;
+          bodyLines = lines.slice(1);
+        }
+        return { name, lines: bodyLines };
+      }).filter(s => s.lines.length || s.name);
+      renderImportDraft();
+    }
+
+    function splitImportDraftAt(sIdx, lineIdx) {
+      const sec = state.importDraft[sIdx];
+      const p1 = sec.lines.slice(0, lineIdx);
+      const p2 = sec.lines.slice(lineIdx);
+      if (!p1.length || !p2.length) return;
+      sec.lines = p1;
+      state.importDraft.splice(sIdx + 1, 0, { name: `${sec.name} (2)`, lines: p2 });
+      renderImportDraft();
+    }
+
+    function mergeImportDraftWithPrev(sIdx) {
+      if (sIdx <= 0) return;
+      state.importDraft[sIdx - 1].lines.push(...state.importDraft[sIdx].lines);
+      state.importDraft.splice(sIdx, 1);
+      renderImportDraft();
+    }
+
+    function renderImportDraft() {
+      document.getElementById('importSecCount').textContent = state.importDraft.length;
+      const box = document.getElementById('importDraftList');
+      if (!state.importDraft.length) {
+        box.innerHTML = `<div class="text-center py-6 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">Plak een songtekst en klik op "Analyseer &amp; Bekijk".</div>`;
+        return;
+      }
+      box.innerHTML = state.importDraft.map((sec, sIdx) => {
+        const linesHtml = sec.lines.map((line, lIdx) => {
+          const btn = lIdx < sec.lines.length - 1
+            ? `<div class="flex items-center gap-2 my-0.5">
+                 <div class="h-px flex-1 bg-slate-800"></div>
+                 <button onclick="splitImportDraftAt(${sIdx}, ${lIdx + 1})" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border border-slate-700 cursor-pointer">✂ Splits hier</button>
+                 <div class="h-px flex-1 bg-slate-800"></div>
+               </div>`
+            : '';
+          return `<div class="text-xs text-slate-200 px-1.5 py-0.5">${escapeHtml(line)}</div>${btn}`;
+        }).join('');
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
+              <input value="${escapeAttr(sec.name)}" oninput="state.importDraft[${sIdx}].name=this.value" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold text-white" />
+              ${sIdx > 0 ? `<button onclick="mergeImportDraftWithPrev(${sIdx})" class="px-2 py-1 rounded-lg bg-slate-900 text-[11px] text-slate-300 border border-slate-700 cursor-pointer">↑ Voeg samen</button>` : ''}
+              <button onclick="state.importDraft.splice(${sIdx},1);renderImportDraft()" class="px-2 py-1 rounded-lg bg-slate-900 text-[11px] text-rose-400 border border-slate-700 cursor-pointer">✕</button>
+            </div>
+            <div>${linesHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function confirmImportToSong() {
+      const song = sbGetActiveSong();
+      if (!song || !state.importDraft.length) return;
+      state.importDraft.forEach(d => {
+        song.sections.push({
+          id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name: d.name || 'Onderdeel',
+          measures: '1 | 4 | 5 | 1',
+          lyrics: d.lines.join('\n')
+        });
+      });
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      closeImportModal();
+      sbRenderSections();
+      showToast(`${state.importDraft.length} onderdelen toegevoegd!`, 'success');
+    }
+
+    // =====================================================
+    // 8. WEERGAVE & RENDERING
+    // =====================================================
+    function renderMeasuresLine(measuresStr, keyName) {
+      const list = resolveMeasuresList(measuresStr);
+      if (!list.length) return `<span class="text-xs text-slate-500 italic">Geen maten</span>`;
+      return list.map(item => {
+        const chord = degreeToChordName(item.resolved, keyName);
+        const top = state.showMode === 'chords' ? chord : item.raw;
+        const sub = state.showMode === 'both' ? (item.raw === '%' ? `(= ${chord})` : chord) : '';
+        return `
+          <div class="inline-flex flex-col items-center px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 min-w-[54px]">
+            <span class="text-sm font-bold text-indigo-300 leading-tight">${escapeHtml(top)}</span>
+            ${sub ? `<span class="text-[11px] font-semibold text-emerald-300">${escapeHtml(sub)}</span>` : ''}
+          </div>`;
+      }).join('<span class="text-slate-600 font-bold self-center">|</span>');
+    }
+
+    function sbRenderList() {
+      const q = (document.getElementById('sbSearch')?.value || '').trim().toLowerCase();
+      const box = document.getElementById('sbSongList');
+      const filtered = state.songs.filter(s =>
+        !q || (s.title || '').toLowerCase().includes(q) || (s.artist || '').toLowerCase().includes(q)
+      );
+      box.innerHTML = filtered.map(s => {
+        const active = s.id === state.activeId;
+        return `
+          <button onclick="sbSelectSong('${s.id}')" class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'bg-indigo-600/20 border-indigo-500/50 text-white' : 'bg-slate-950 border-slate-800/80 text-slate-300 hover:bg-slate-800/70'}">
+            <div class="text-xs font-bold truncate">${escapeHtml(s.title || 'Zonder titel')}</div>
+            <div class="text-[11px] text-slate-400 flex items-center justify-between mt-0.5">
+              <span class="truncate">${escapeHtml(s.artist || 'Onbekend')}</span>
+              <span class="font-semibold text-indigo-300 ml-2">${escapeHtml(s.key || 'C')}</span>
+            </div>
+          </button>`;
+      }).join('') || `<div class="text-xs text-slate-500 p-2">Geen liedjes gevonden.</div>`;
+    }
+
+    function sbRenderDetail() {
+      const song = sbGetActiveSong();
+      const container = document.getElementById('sbDetail');
+      if (!song) { container.innerHTML = ''; return; }
+      const effKey = getEffectiveKey(song);
+
+      container.innerHTML = `
+        <!-- Headerkaart -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex-1 space-y-1">
+              <input value="${escapeAttr(song.title)}" oninput="sbUpdateSongField('title', this.value)" placeholder="Titel van het lied..." class="w-full bg-transparent text-xl font-bold text-white focus:outline-none border-b border-transparent focus:border-slate-700" />
+              <input value="${escapeAttr(song.artist)}" oninput="sbUpdateSongField('artist', this.value)" placeholder="Artiest" class="w-full bg-transparent text-sm text-slate-400 focus:outline-none border-b border-transparent focus:border-slate-700" />
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button onclick="state.fontSize=Math.max(12,state.fontSize-2);sbRenderSections()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">A-</button>
+              <button onclick="state.fontSize=Math.min(28,state.fontSize+2);sbRenderSections()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">A+</button>
+              <button onclick="sbDeleteSong('${song.id}')" class="sb-edit-only px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950 text-rose-400 text-xs font-semibold cursor-pointer">Verwijder</button>
             </div>
           </div>
-          <input type="text" value="${escapeHtml(r.notes)}" oninput="sbUpdateRiff(${idx}, 'notes', this.value)" placeholder="Cijfers bijv: 3 - 2 - 1 | 5 - 6 - 5" class="w-full bg-studio-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Toonsoort</span>
+              <select onchange="sbUpdateSongField('key', this.value)" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-white">
+                ${KEYS_ALL.map(k => `<option value="${k}" ${k === song.key ? 'selected' : ''}>${k}</option>`).join('')}
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 block">BPM + Tap</span>
+              <div class="flex gap-1">
+                <input id="sbBpmInput" type="number" value="${song.bpm || 100}" oninput="sbUpdateSongField('bpm', Number(this.value))" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-white" />
+                <button onclick="sbTapTempo()" class="px-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 font-bold cursor-pointer" title="Tik mee op de maat">Tap</button>
+              </div>
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Maatsoort</span>
+              <select onchange="sbUpdateSongField('timeSig', this.value)" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-white">
+                ${['4/4', '3/4', '6/8', '2/4'].map(t => `<option value="${t}" ${t === song.timeSig ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Capo</span>
+              <input type="number" min="0" max="12" value="${song.capo || 0}" oninput="sbUpdateSongField('capo', Number(this.value))" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Transponeer</span>
+              <input type="number" min="-11" max="11" value="${song.transpose || 0}" oninput="sbUpdateSongField('transpose', Number(this.value))" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Weergave</span>
+              <select onchange="state.showMode=this.value;sbRenderSections()" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-white">
+                <option value="both" ${state.showMode === 'both' ? 'selected' : ''}>Cijfers + Akkoorden</option>
+                <option value="numbers" ${state.showMode === 'numbers' ? 'selected' : ''}>Alleen cijfers</option>
+                <option value="chords" ${state.showMode === 'chords' ? 'selected' : ''}>Alleen akkoorden</option>
+              </select>
+            </label>
+          </div>
+          <div class="text-[11px] text-emerald-300">Klinkende/gespeelde toonsoort: <strong>${effKey} majeur</strong></div>
         </div>
-      `).join('');
-    }
 
-    function sbAddRiff(name = 'Nieuwe Riff / Melodie', loopA = null, loopB = null) {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      if (!song.riffs) song.riffs = [];
-      song.riffs.push({ id: 'riff_' + Date.now(), name, notes: '', loopA, loopB });
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      sbRenderRiffs();
-    }
+        <!-- Snel [Onderdeel] akkoordenschema -->
+        <div class="sb-edit-only bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold text-slate-200">Snel akkoordenschema met [Onderdeel] en %</span>
+            <button onclick="sbApplyQuickSchema()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">
+              Zet over naar onderdelen
+            </button>
+          </div>
+          <textarea rows="3" oninput="sbUpdateSongField('quickSchema', this.value)" placeholder="[Verse 1] 1 | 5 | 6m | 4&#10;[Chorus] 4 | 5 | 1 | %&#10;[Verse 2] %" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">${escapeHtml(song.quickSchema || '')}</textarea>
+        </div>
 
-    function sbUpdateRiff(idx, field, val) {
-      const song = sbGetActiveSong();
-      if (!song?.riffs?.[idx]) return;
-      song.riffs[idx][field] = val;
-      song.lastModified = Date.now();
-      sbSaveLocal();
-    }
-
-    function sbDeleteRiff(idx) {
-      const song = sbGetActiveSong();
-      if (!song?.riffs) return;
-      song.riffs.splice(idx, 1);
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      sbRenderRiffs();
-    }
-
-    function sbUpdateDroneUI() {
-      const btn = document.getElementById('sbDroneBtn');
-      const dot = document.getElementById('sbDroneDot');
-      const lbl = document.getElementById('sbDroneLabel');
-      if (!btn || !dot || !lbl) return;
-      const song = sbGetActiveSong();
-      const targetRoot = song ? ((song.keyRoot || 0) + state.transposeOffset + 12) % 12 : state.keyRoot;
-      const keyName = NOTE_NAMES[targetRoot];
-      if (state.droneOn) {
-        btn.className = 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 border border-rose-400 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer drone-active-pulse';
-        dot.className = 'w-2 h-2 rounded-full bg-white';
-        lbl.textContent = `Stop Drone (${NOTE_NAMES[state.keyRoot]})`;
-      } else {
-        btn.className = 'px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer';
-        dot.className = 'w-2 h-2 rounded-full bg-indigo-400';
-        lbl.textContent = `Drone (${keyName})`;
-      }
-    }
-
-    async function sbToggleSongDrone() {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      const targetRoot = ((song.keyRoot || 0) + state.transposeOffset + 12) % 12;
-      if (state.droneOn && state.keyRoot === targetRoot) {
-        state.droneOn = false;
-        audio.stopDrone();
-        sbUpdateDroneUI();
-        showToast('Drone gestopt.', 'info');
-        return;
-      }
-      state.keyRoot = targetRoot;
-      state.droneOn = true;
-      await audio.startDrone(targetRoot);
-      sbUpdateDroneUI();
-      showToast(`Drone actief in ${NOTE_NAMES[targetRoot]} majeur`, 'success');
-    }
-
-    function sbConfirmDeleteSong() {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      openConfirmModal(
-        'Liedje verwijderen?',
-        `Weet je zeker dat je "${song.title || 'dit liedje'}" wilt verwijderen uit je Songbook?`,
-        () => {
-          state.songs = state.songs.filter(s => s.id !== song.id);
-          state.activeSongId = state.songs[0]?.id || null;
-          sbSaveLocal();
-          sbRenderList();
-          sbRenderDetail();
-          showToast('Liedje verwijderd.', 'info');
-        }
-      );
-    }
-
-    /* =========================================================================
-       7. NIEUW LIEDJE & SLIM TEKST IMPORTEREN (MET HTML-GUARD)
-       ========================================================================= */
-    function openNewSongModal() { document.getElementById('newSongTitle').value = ''; document.getElementById('newSongArtist').value = ''; document.getElementById('newSongModal').classList.remove('hidden'); }
-    function closeNewSongModal() { document.getElementById('newSongModal').classList.add('hidden'); }
-
-    async function sbSubmitNewSongModal() {
-      const title = document.getElementById('newSongTitle').value.trim();
-      if (!title) return;
-      const newSong = {
-        id: 'song_' + Date.now(),
-        title,
-        artist: document.getElementById('newSongArtist').value.trim(),
-        keyRoot: Number(document.getElementById('newSongKey').value),
-        capo: 0,
-        timeSig: document.getElementById('newSongTimeSig').value,
-        bpm: 90,
-        status: 'uitzoeken',
-        youtubeUrl: '',
-        lastModified: Date.now(),
-        sections: [{ id: 'sec_' + Date.now(), name: 'Strofe 1', measures: '1 | 4 | 5 | 1', lyrics: '' }],
-        riffs: [],
-        audioMemos: []
-      };
-      state.songs.unshift(newSong);
-      state.activeSongId = newSong.id;
-      state.transposeOffset = 0;
-      sbSaveLocal();
-      closeNewSongModal();
-      sbRenderList();
-      sbRenderDetail();
-      if (document.getElementById('newSongAutoFetch').checked) await sbQuickAutoFetchForCurrentSong();
-    }
-
-    function openLyricsImportModal() { document.getElementById('lyricsPasteArea').value = ''; document.getElementById('lyricsImportModal').classList.remove('hidden'); }
-    function closeLyricsImportModal() { document.getElementById('lyricsImportModal').classList.add('hidden'); }
-    function sbOpenGoogleLyrics() {
-      const s = sbGetActiveSong();
-      window.open(`https://www.google.com/search?q=${encodeURIComponent(`${s?.artist || ''} ${s?.title || ''} lyrics`.trim())}`, '_blank');
-    }
-
-    async function sbFetchLyricsFromLrclib(artist, title) {
-      const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(`${artist || ''} ${title || ''}`.trim())}`);
-      if (!res.ok) throw new Error('LRCLIB fout');
-      const txt = await res.text();
-      if (!txt || txt.trim().startsWith('<')) return null;
-      const data = JSON.parse(txt);
-      const match = Array.isArray(data) ? data.find(i => i.plainLyrics) : null;
-      return match ? match.plainLyrics : null;
-    }
-
-    async function sbAutoFetchLyrics() {
-      const s = sbGetActiveSong();
-      if (!s?.title) return;
-      const btn = document.getElementById('fetchLyricsBtn');
-      btn.disabled = true; btn.textContent = 'Zoeken...';
-      try {
-        const plain = await sbFetchLyricsFromLrclib(s.artist, s.title);
-        if (plain) { document.getElementById('lyricsPasteArea').value = plain; showToast('Tekst gevonden!', 'success'); }
-        else showToast('Niet gevonden in LRCLIB.', 'info');
-      } catch (e) { showToast('Fout bij ophalen.', 'error'); }
-      finally { btn.disabled = false; btn.textContent = 'Haal tekst automatisch op (LRCLIB)'; }
-    }
-
-    async function sbQuickAutoFetchForCurrentSong() {
-      const s = sbGetActiveSong();
-      if (!s?.title) return;
-      try {
-        const plain = await sbFetchLyricsFromLrclib(s.artist, s.title);
-        if (plain) {
-          const parsed = sbParseLyricsToSections(plain);
-          if (parsed.length) { s.sections = parsed; s.lastModified = Date.now(); sbSaveLocal(); sbRenderSections(); showToast('Songtekst bijgewerkt!', 'success'); }
-        } else showToast('Geen tekst gevonden in LRCLIB.', 'info');
-      } catch (e) { showToast('Kon tekst niet ophalen.', 'error'); }
-    }
-
-    function sbParseLyricsToSections(raw) {
-      const lines = raw.split(/\r?\n/).map(l => l.replace(/^\s*\[?\d{1,2}:\d{2}(?:\.\d+)?\]?\s*/g, '').trim()).filter(l => !/^\d{1,2}:\d{2}$/.test(l));
-      const hasHeaders = lines.some(l => /^\[.+\]$/.test(l));
-      const out = [];
-      if (hasHeaders) {
-        let cur = { id: 'sec_' + Date.now(), name: 'Strofe 1', measures: '1 | 4 | 5 | 1', buf: [] };
-        lines.forEach(l => {
-          const m = l.match(/^\[(.+)\]$/);
-          if (m) {
-            if (cur.buf.length) out.push({ id: cur.id, name: cur.name, measures: cur.measures, lyrics: cur.buf.join('\n').trim() });
-            cur = { id: 'sec_' + Date.now() + Math.random().toString(36).slice(2, 5), name: m[1].trim(), measures: '1 | 4 | 5 | 1', buf: [] };
-          } else cur.buf.push(l);
-        });
-        if (cur.buf.length) out.push({ id: cur.id, name: cur.name, measures: cur.measures, lyrics: cur.buf.join('\n').trim() });
-      } else {
-        raw.trim().split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).forEach((b, i) => {
-          out.push({ id: 'sec_' + Date.now() + '_' + i, name: `Onderdeel ${i + 1}`, measures: '1 | 4 | 5 | 1', lyrics: b });
-        });
-      }
-      return out;
-    }
-
-    function sbApplyImportedLyrics() {
-      const s = sbGetActiveSong();
-      const raw = document.getElementById('lyricsPasteArea').value;
-      if (!s || !raw.trim()) return closeLyricsImportModal();
-      const parsed = sbParseLyricsToSections(raw);
-      if (parsed.length) { s.sections = parsed; s.lastModified = Date.now(); sbSaveLocal(); sbRenderSections(); showToast(`${parsed.length} onderdelen toegevoegd.`, 'success'); }
-      closeLyricsImportModal();
-    }
-
-    /* =========================================================================
-       8. YOUTUBE OEFENSPELER (MET ECHTE IFRAME API & A-B LOOPER)
-       ========================================================================= */
-    function extractYouTubeId(url) {
-      if (!url) return null;
-      const trimmed = url.trim();
-      const patterns = [
-        /(?:youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/,
-        /[?&]v=([a-zA-Z0-9_-]{11})/,
-        /^([a-zA-Z0-9_-]{11})$/
-      ];
-      for (const re of patterns) {
-        const m = trimmed.match(re);
-        if (m && m[1]) return m[1];
-      }
-      return null;
-    }
-
-    function sbSearchYouTubeExternal() {
-      const s = sbGetActiveSong();
-      window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${s?.artist || ''} ${s?.title || ''}`.trim())}`, '_blank');
-    }
-
-    function sbUpdateYouTubeUrl(url) {
-      const clean = (url || '').trim();
-      const inputEl = document.getElementById('sbYoutubeInput');
-      if (inputEl) inputEl.value = clean;
-      sbUpdateField('youtubeUrl', clean);
-      sbLoadYouTubeFromSong(clean);
-    }
-
-    function renderFallbackYouTubeEmbed(vidId, reason = '') {
-      const frame = document.getElementById('ytPlayerFrame');
-      if (!frame) return;
-      state.ytReady = false;
-      const isSandboxed = window.location.origin === 'null' || window.location.protocol === 'about:' || window.location.protocol === 'blob:';
-      const originParam = (!isSandboxed && window.location.origin.startsWith('http'))
-        ? `&origin=${encodeURIComponent(window.location.origin)}`
-        : '';
-      frame.innerHTML = `
-        <div class="w-full h-full flex flex-col bg-studio-950">
-          <iframe
-            class="w-full flex-1 border-0"
-            src="https://www.youtube-nocookie.com/embed/${vidId}?rel=0&modestbranding=1&playsinline=1${originParam}"
-            title="YouTube oefenspeler"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen
-          ></iframe>
-          <div class="px-3 py-1.5 bg-studio-900 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
-            <span class="truncate">${escapeHtml(reason || 'Embed-modus actief.')}</span>
-            <a href="https://www.youtube.com/watch?v=${vidId}" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:text-indigo-200 font-semibold shrink-0">Open op YouTube ↗</a>
+        <!-- Actiebalk opbouw -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="text-sm font-bold text-slate-200">Opbouw, Maten &amp; Songtekst</h2>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btnPlayFull" onclick="sbTogglePlayFullSong()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+              ${state.playingFullSong ? '■ Stop lied' : '▶ Speel heel lied'}
+            </button>
+            <button onclick="openImportModal()" class="sb-edit-only px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold cursor-pointer">
+              Importeer tekst (Controleer &amp; Splits)
+            </button>
+            <button onclick="sbAddSection(false)" class="sb-edit-only px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer">+ Onderdeel</button>
+            <button onclick="sbAddSection(true)" class="sb-edit-only px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-semibold cursor-pointer">+ Solo / Intermezzo</button>
           </div>
         </div>
+
+        <!-- Onderdelen -->
+        <div id="sbSectionsContainer" class="space-y-3"></div>
       `;
+      sbRenderSections();
     }
 
-    function loadYouTubeApiScript() {
-      if (window.YT && window.YT.Player) return Promise.resolve(true);
-      if (window.location.protocol === 'file:') return Promise.resolve(false);
-      return new Promise(resolve => {
-        const existing = document.getElementById('yt-iframe-api');
-        if (existing) {
-          let ticks = 0;
-          const check = setInterval(() => {
-            ticks++;
-            if (window.YT && window.YT.Player) { clearInterval(check); resolve(true); }
-            else if (ticks > 35) { clearInterval(check); resolve(false); }
-          }, 150);
-          return;
-        }
-        const prevReady = window.onYouTubeIframeAPIReady;
-        let done = false;
-        const finish = (ok) => { if (done) return; done = true; resolve(ok); };
-        window.onYouTubeIframeAPIReady = () => {
-          if (typeof prevReady === 'function') { try { prevReady(); } catch (e) {} }
-          finish(true);
-        };
-        const tag = document.createElement('script');
-        tag.id = 'yt-iframe-api';
-        tag.src = 'https://www.youtube.com/iframe_api';
-        tag.onerror = () => finish(false);
-        document.head.appendChild(tag);
-        setTimeout(() => finish(Boolean(window.YT && window.YT.Player)), 5000);
-      });
+    function sbRenderSections() {
+      const song = sbGetActiveSong();
+      const box = document.getElementById('sbSectionsContainer');
+      if (!song || !box) return;
+      const effKey = getEffectiveKey(song);
+
+      box.innerHTML = song.sections.map((sec, idx) => {
+        const isInst = !!sec.isInstrumental;
+        return `
+          <div class="bg-slate-900 border ${state.playingSectionIdx === idx ? 'border-indigo-400 ring-1 ring-indigo-500/50' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-1 min-w-[160px]">
+                <input value="${escapeAttr(sec.name)}" oninput="sbUpdateSection(${idx}, 'name', this.value)" class="bg-transparent text-sm font-bold text-indigo-300 focus:outline-none border-b border-transparent focus:border-slate-700" />
+                ${isInst ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-500/30">Instrumentaal</span>` : ''}
+              </div>
+              <div class="sb-edit-only flex items-center gap-1 flex-wrap">
+                <button onclick="sbTogglePlaySection(${idx})" class="px-2 py-0.5 text-[11px] font-bold ${state.playingSectionIdx === idx ? 'bg-rose-600/25 text-rose-300 border border-rose-500/40' : 'bg-indigo-600/20 text-indigo-200 border border-indigo-500/30'} rounded cursor-pointer">${state.playingSectionIdx === idx ? '■ Stop' : '▶ Speel'}</button>
+                <button onclick="sbCopyChordsToNext(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 hover:bg-slate-800 rounded cursor-pointer" title="Kopieer alleen akkoorden naar volgende">♫ Akkoorden ↓</button>
+                <button onclick="sbDuplicateSection(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-indigo-300 hover:bg-slate-800 rounded cursor-pointer" title="Dupliceer onderdeel">⧉ Alles</button>
+                ${!isInst ? `<button onclick="sbSplitSection(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-amber-300 hover:bg-slate-800 rounded cursor-pointer" title="Splits op cursorpositie">✂ Splits</button>` : ''}
+                <button onclick="sbMoveSection(${idx}, -1)" class="px-1 text-xs text-slate-400 hover:text-white cursor-pointer">↑</button>
+                <button onclick="sbMoveSection(${idx}, 1)" class="px-1 text-xs text-slate-400 hover:text-white cursor-pointer">↓</button>
+                <button onclick="sbDeleteSection(${idx})" class="px-1 text-xs text-slate-400 hover:text-rose-400 cursor-pointer">✕</button>
+              </div>
+            </div>
+
+            <div class="sb-edit-only">
+              <input value="${escapeAttr(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value)" placeholder="1 | 5 | 6m | 4" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs font-mono text-slate-200" />
+            </div>
+            <div id="sbMeasurePreview-${idx}" class="flex flex-wrap items-center gap-1.5">${renderMeasuresLine(sec.measures, effKey)}</div>
+
+            ${isInst
+              ? `<div class="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 px-3 py-2 text-xs text-slate-400 font-medium">[ ${escapeHtml(sec.name || 'Solo / Instrumentaal')} ]</div>`
+              : `<textarea id="sbSecLyrics-${idx}" rows="3" oninput="sbUpdateSection(${idx}, 'lyrics', this.value)" placeholder="Songtekst..." class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '')}</textarea>`}
+          </div>`;
+      }).join('');
     }
 
-    async function sbLoadYouTubeFromSong(url) {
-      const vidId = extractYouTubeId(url);
-      const placeholder = document.getElementById('ytPlaceholder');
-      const frame = document.getElementById('ytPlayerFrame');
+    function sbToggleMeezang() {
+      state.meezang = !state.meezang;
+      document.getElementById('appShell').classList.toggle('meezang', state.meezang);
+      document.getElementById('btnMeezang').textContent = state.meezang ? 'Sluit Meezang' : 'Meezang-modus';
+    }
 
-      if (!vidId) {
-        placeholder.classList.remove('hidden');
-        frame.classList.add('hidden');
-        if (state.ytPlayer && state.ytReady) {
-          try { state.ytPlayer.stopVideo(); } catch (e) {}
-        }
-        return;
-      }
-
-      placeholder.classList.add('hidden');
-      frame.classList.remove('hidden');
-
-      const isSandboxed = window.location.origin === 'null' || window.location.protocol === 'about:' || window.location.protocol === 'blob:';
-      if (isSandboxed || window.location.protocol === 'file:') {
-        renderFallbackYouTubeEmbed(vidId, 'Open via GitHub Pages om A-B looping te gebruiken.');
-        return;
-      }
-
-      const apiLoaded = await loadYouTubeApiScript();
-      if (!apiLoaded || !window.YT || !window.YT.Player) {
-        renderFallbackYouTubeEmbed(vidId, 'Directe embed-speler geladen');
-        return;
-      }
-
-      if (state.ytPlayer && typeof state.ytPlayer.cueVideoById === 'function') {
-        try {
-          state.ytPlayer.cueVideoById(vidId);
-          return;
-        } catch (e) {
-          console.warn('Nieuwe YouTube-speler wordt aangemaakt:', e);
-        }
-      }
-
-      state.ytReady = false;
-      frame.innerHTML = '<div id="ytPlayerMount" class="w-full h-full"></div>';
-      try {
-        const hostOrigin = (window.location.origin && window.location.origin.startsWith('http'))
-          ? window.location.origin
-          : undefined;
-        state.ytPlayer = new YT.Player('ytPlayerMount', {
-          videoId: vidId,
-          width: '100%',
-          height: '100%',
-          host: 'https://www.youtube-nocookie.com',
-          playerVars: {
-            rel: 0,
-            modestbranding: 1,
-            playsinline: 1,
-            ...(hostOrigin ? { origin: hostOrigin } : {})
-          },
-          events: {
-            onReady: () => { state.ytReady = true; },
-            onError: (ev) => {
-              const code = ev?.data;
-              if (code === 150 || code === 101 || code === 153 || code === 2) {
-                renderFallbackYouTubeEmbed(vidId, 'Video staat embedden beperkt toe.');
-              }
-            }
-          }
-        });
-      } catch (err) {
-        renderFallbackYouTubeEmbed(vidId, 'Fallback embed geladen');
+    function sbToggleOverview() {
+      const box = document.getElementById('sbOverviewBox');
+      const open = box.classList.toggle('hidden') === false;
+      if (open) {
+        const sorted = [...state.songs].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+        document.getElementById('sbOverviewBody').innerHTML = sorted.map(s => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2 pr-3 font-semibold text-white">${escapeHtml(s.title)}</td>
+            <td class="py-2 pr-3 text-slate-300">${escapeHtml(s.artist || '-')}</td>
+            <td class="py-2 pr-3 text-indigo-300 font-bold">${escapeHtml(s.key)}</td>
+            <td class="py-2 pr-3 text-slate-300">${s.bpm || 100}</td>
+            <td class="py-2 text-right"><button onclick="sbSelectSong('${s.id}');sbToggleOverview()" class="px-2 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 cursor-pointer">Open</button></td>
+          </tr>`).join('');
       }
     }
 
-    function formatTimeSec(sec) {
-      if (sec === null || sec === undefined || isNaN(sec)) return '--:--';
-      const s = Math.max(0, Math.floor(sec));
-      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    function sbPickRandom() {
+      if (!state.songs.length) return;
+      const pick = state.songs[Math.floor(Math.random() * state.songs.length)];
+      sbSelectSong(pick.id);
+      showToast(`🎲 Geloot: "${pick.title}"`, 'info');
     }
 
-    function ytResetLoopState() {
-      state.ytLoopA = null;
-      state.ytLoopB = null;
-      state.ytLoopActive = false;
-      clearInterval(state.ytLoopTimer);
-      ytUpdateLoopUI();
-    }
-
-    function ytUpdateLoopUI() {
-      document.getElementById('ytLabelA').textContent = formatTimeSec(state.ytLoopA);
-      document.getElementById('ytLabelB').textContent = formatTimeSec(state.ytLoopB);
-      const btn = document.getElementById('ytLoopToggleBtn');
-      if (state.ytLoopActive) {
-        btn.textContent = 'Loop: AAN';
-        btn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 border border-indigo-400 text-white text-xs font-bold transition cursor-pointer';
-      } else {
-        btn.textContent = 'Loop: Uit';
-        btn.className = 'px-3 py-1.5 rounded-lg bg-studio-800 border border-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer';
-      }
-    }
-
-    function ytSetPoint(point) {
-      if (!state.ytPlayer || !state.ytReady) {
-        showToast('Laad eerst een YouTube-video (en speel hem even af).', 'info');
-        return;
-      }
-      const t = state.ytPlayer.getCurrentTime();
-      if (point === 'A') {
-        state.ytLoopA = t;
-        if (state.ytLoopB !== null && state.ytLoopB <= t) state.ytLoopB = null;
-      } else {
-        state.ytLoopB = t;
-        if (state.ytLoopA !== null && state.ytLoopB > state.ytLoopA) {
-          state.ytLoopActive = true;
-          ytStartLoopWatcher();
-        }
-      }
-      ytUpdateLoopUI();
-    }
-
-    function ytNudge(point, delta) {
-      if (point === 'A' && state.ytLoopA !== null) state.ytLoopA = Math.max(0, state.ytLoopA + delta);
-      if (point === 'B' && state.ytLoopB !== null) state.ytLoopB = Math.max(0, state.ytLoopB + delta);
-      ytUpdateLoopUI();
-    }
-
-    function ytToggleLoop() {
-      if (state.ytLoopA === null || state.ytLoopB === null || state.ytLoopB <= state.ytLoopA) {
-        showToast('Zet eerst punt A en daarna punt B in de video.', 'info');
-        return;
-      }
-      state.ytLoopActive = !state.ytLoopActive;
-      if (state.ytLoopActive) {
-        state.ytPlayer.seekTo(state.ytLoopA, true);
-        state.ytPlayer.playVideo();
-        ytStartLoopWatcher();
-      } else {
-        clearInterval(state.ytLoopTimer);
-      }
-      ytUpdateLoopUI();
-    }
-
-    function ytStartLoopWatcher() {
-      clearInterval(state.ytLoopTimer);
-      state.ytLoopTimer = setInterval(() => {
-        if (!state.ytLoopActive || !state.ytPlayer || !state.ytReady) return;
-        const t = state.ytPlayer.getCurrentTime();
-        if (state.ytLoopB !== null && t >= state.ytLoopB) {
-          state.ytPlayer.seekTo(state.ytLoopA, true);
-        }
-      }, 150);
-    }
-
-    function ytSaveLoopToRiff() {
-      if (state.ytLoopA === null || state.ytLoopB === null) {
-        showToast('Zet eerst punt A en B voordat je een loop bewaart.', 'info');
-        return;
-      }
-      sbAddRiff(`Loop (${formatTimeSec(state.ytLoopA)}–${formatTimeSec(state.ytLoopB)})`, state.ytLoopA, state.ytLoopB);
-      showToast('Loop gekoppeld als nieuw riff-kaartje!', 'success');
-    }
-
-    function ytJumpToSavedLoop(a, b) {
-      if (!state.ytPlayer || !state.ytReady) {
-        showToast('Laad eerst de YouTube-video van dit liedje.', 'info');
-        return;
-      }
-      state.ytLoopA = a;
-      state.ytLoopB = b;
-      state.ytLoopActive = true;
-      ytUpdateLoopUI();
-      state.ytPlayer.seekTo(a, true);
-      state.ytPlayer.playVideo();
-      ytStartLoopWatcher();
-    }
-
-    function ytSetSpeed(rate) {
-      if (state.ytPlayer && state.ytReady) {
-        state.ytPlayer.setPlaybackRate(rate);
-      }
-      [0.5, 0.75, 1].forEach(r => {
-        const b = document.getElementById(`ytSpd-${r}`);
-        if (b) b.className = r === rate ? 'yt-spd-btn px-2 py-1 rounded bg-indigo-600 text-[11px] font-bold text-white cursor-pointer' : 'yt-spd-btn px-2 py-1 rounded bg-studio-800 text-[11px] font-semibold text-slate-300 cursor-pointer';
-      });
-    }
-
-    async function sbToggleRecording() {
-      const s = sbGetActiveSong();
-      if (!s) return;
-      if (state.isRecording && state.mediaRecorder) return state.mediaRecorder.stop();
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        state.audioChunks = [];
-        state.mediaRecorder = new MediaRecorder(stream);
-        state.mediaRecorder.ondataavailable = e => { if (e.data.size > 0) state.audioChunks.push(e.data); };
-        state.mediaRecorder.onstop = () => {
-          stream.getTracks().forEach(t => t.stop());
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            if (!s.audioMemos) s.audioMemos = [];
-            s.audioMemos.unshift({ id: 'm_' + Date.now(), label: `Memo ${new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}`, dataUrl: reader.result });
-            s.lastModified = Date.now();
-            sbSaveLocal();
-            sbRenderAudioMemos();
-          };
-          reader.readAsDataURL(new Blob(state.audioChunks, { type: 'audio/webm' }));
-          state.isRecording = false;
-          document.getElementById('sbRecLabel').textContent = 'Opnemen';
-          document.getElementById('sbRecDot').classList.remove('animate-ping');
-        };
-        state.mediaRecorder.start();
-        state.isRecording = true;
-        document.getElementById('sbRecLabel').textContent = 'Stop opname';
-        document.getElementById('sbRecDot').classList.add('animate-ping');
-      } catch (e) { showToast('Geen toegang tot microfoon.', 'error'); }
-    }
-    function sbRenderAudioMemos() {
-      const s = sbGetActiveSong();
-      const c = document.getElementById('sbAudioMemosContainer');
-      if (!s?.audioMemos?.length) { c.innerHTML = `<div class="text-xs text-slate-500 italic">Nog geen audio-memo's.</div>`; return; }
-      c.innerHTML = s.audioMemos.map((m, i) => `
-        <div class="bg-studio-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
-          <div class="flex-1 min-w-0 space-y-1"><div class="text-[11px] font-semibold text-slate-300 truncate">${escapeHtml(m.label)}</div><audio controls src="${m.dataUrl}" class="w-full h-8"></audio></div>
-          <button onclick="sbDeleteAudioMemo(${i})" class="text-xs text-slate-500 hover:text-rose-400 cursor-pointer">✕</button>
-        </div>`).join('');
-    }
-    function sbDeleteAudioMemo(i) { const s = sbGetActiveSong(); if (s) { s.audioMemos.splice(i, 1); s.lastModified = Date.now(); sbSaveLocal(); sbRenderAudioMemos(); } }
-
-    /* =========================================================================
-       9. GOOGLE DRIVE SYNC & JSON EXPORT/IMPORT
-       ========================================================================= */
-    function getEffectiveGoogleClientId() {
-      return (APP_CONFIG.googleClientId || '').trim() || (localStorage.getItem(STORAGE_KEY_CLIENT_ID) || '').trim();
-    }
-    function openSyncModal() { document.getElementById('googleClientIdInput').value = getEffectiveGoogleClientId(); document.getElementById('syncModal').classList.remove('hidden'); }
-    function closeSyncModal() { document.getElementById('syncModal').classList.add('hidden'); }
-    function updateSyncBadge(mode) {
-      const dot = document.getElementById('syncStatusDot');
-      const txt = document.getElementById('syncStatusText');
-      if (mode === 'synced') { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; txt.textContent = 'Drive gesynchroniseerd'; }
-      else if (mode === 'syncing') { dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse'; txt.textContent = 'Synchroniseren...'; }
-      else { dot.className = 'w-2 h-2 rounded-full bg-emerald-400'; txt.textContent = 'Lokaal bewaard'; }
-    }
-    function driveConnectAndSync() {
-      const cid = document.getElementById('googleClientIdInput').value.trim();
-      if (!cid) return showToast('Vul eerst je Google OAuth Client ID in.', 'info');
-      localStorage.setItem(STORAGE_KEY_CLIENT_ID, cid);
-      if (!window.google?.accounts?.oauth2) return showToast('Google inlogmodule laadt nog...', 'info');
-      const tc = google.accounts.oauth2.initTokenClient({
-        client_id: cid,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: async (resp) => {
-          if (resp.error) return showToast('Google inloggen geannuleerd.', 'error');
-          state.driveAccessToken = resp.access_token;
-          document.getElementById('driveConnBadge').textContent = 'Verbonden';
-          document.getElementById('driveConnBadge').className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
-          document.getElementById('driveSyncNowBtn').classList.remove('hidden');
-          await driveSyncNow();
-        }
-      });
-      tc.requestAccessToken();
-    }
-    function authGateLogin() { driveConnectAndSync(); }
-
-    async function driveSyncNow() {
-      if (!state.driveAccessToken) return;
-      updateSyncBadge('syncing');
-      try {
-        const headers = { Authorization: `Bearer ${state.driveAccessToken}` };
-        const sRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_FILENAME}' and trashed=false&fields=files(id,name)`, { headers });
-        if (!sRes.ok) throw new Error('Zoekfout');
-        const sData = await sRes.json();
-        const existing = sData.files && sData.files[0];
-
-        if (existing) {
-          state.driveFileId = existing.id;
-          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${existing.id}?alt=media`, { headers });
-          if (dlRes.ok) {
-            const remoteText = await dlRes.text();
-            if (remoteText && !remoteText.trim().startsWith('<')) {
-              const remoteSongs = JSON.parse(remoteText);
-              if (Array.isArray(remoteSongs)) {
-                const map = new Map();
-                [...remoteSongs, ...state.songs].forEach(song => {
-                  const prev = map.get(song.id);
-                  if (!prev || (song.lastModified || 0) >= (prev.lastModified || 0)) map.set(song.id, song);
-                });
-                state.songs = Array.from(map.values()).sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
-                if (!state.songs.some(s => s.id === state.activeSongId)) state.activeSongId = state.songs[0]?.id || null;
-                localStorage.setItem(STORAGE_KEY_SONGS, JSON.stringify(state.songs));
-                sbRenderList(); sbRenderDetail();
-              }
-            }
-          }
-        }
-
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify({ name: DRIVE_FILENAME, mimeType: 'application/json' })], { type: 'application/json' }));
-        form.append('file', new Blob([JSON.stringify(state.songs, null, 2)], { type: 'application/json' }));
-        const upUrl = state.driveFileId
-          ? `https://www.googleapis.com/upload/drive/v3/files/${state.driveFileId}?uploadType=multipart`
-          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
-        const upRes = await fetch(upUrl, { method: state.driveFileId ? 'PATCH' : 'POST', headers, body: form });
-        if (upRes.ok) {
-          state.driveFileId = (await upRes.json()).id;
-          updateSyncBadge('synced');
-          showToast('Gesynchroniseerd met Google Drive!', 'success');
-        }
-      } catch (e) {
-        updateSyncBadge('local');
-        showToast('Kon niet synchroniseren met Drive.', 'error');
-      }
-    }
-
+    // =====================================================
+    // 9. EXPORT / IMPORT JSON & GOOGLE DRIVE SYNC
+    // =====================================================
     function sbExportJson() {
       const blob = new Blob([JSON.stringify(state.songs, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = `Muziek_Songbook_${new Date().toISOString().slice(0, 10)}.json`;
+      a.href = URL.createObjectURL(blob);
+      a.download = 'muziek_songbook.json';
       a.click();
-      URL.revokeObjectURL(url);
-    }
-    function sbImportJson(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      const r = new FileReader();
-      r.onload = (e) => {
-        try {
-          const data = JSON.parse(e.target.result);
-          if (!Array.isArray(data)) throw new Error();
-          state.songs = data;
-          state.activeSongId = data[0]?.id || null;
-          sbSaveLocal(); sbRenderList(); sbRenderDetail(); closeSyncModal();
-          showToast(`${data.length} liedjes geïmporteerd!`, 'success');
-        } catch (err) { showToast('Ongeldig JSON-bestand.', 'error'); }
-      };
-      r.readAsText(file);
     }
 
-    /* =========================================================================
-       10. INITIALISATIE
-       ========================================================================= */
-    window.addEventListener('DOMContentLoaded', () => {
-      if (APP_CONFIG.requireLoginGate && APP_CONFIG.googleClientId) {
-        document.getElementById('authGateOverlay').classList.remove('hidden');
+    function sbImportJson(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data)) {
+            state.songs = data;
+            state.activeId = data[0]?.id || null;
+            sbSaveLocal();
+            sbRenderList();
+            sbRenderDetail();
+            showToast('JSON geïmporteerd!', 'success');
+          }
+        } catch (e) { showToast('Ongeldig JSON-bestand.', 'error'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function openDriveModal() {
+      document.getElementById('driveClientIdInput').value = localStorage.getItem(CLIENT_ID_KEY) || '';
+      document.getElementById('driveModal').classList.remove('hidden');
+    }
+    function closeDriveModal() {
+      document.getElementById('driveModal').classList.add('hidden');
+    }
+
+    function driveConnectAndSync() {
+      const cid = document.getElementById('driveClientIdInput').value.trim();
+      if (!cid) return showToast('Vul eerst je Google Client ID in.', 'error');
+      localStorage.setItem(CLIENT_ID_KEY, cid);
+      if (!window.google?.accounts?.oauth2) return showToast('Google library nog niet geladen.', 'error');
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: cid,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: (res) => {
+          if (res.access_token) {
+            state.driveToken = res.access_token;
+            document.getElementById('driveStatusText').textContent = 'Drive verbonden';
+            document.getElementById('driveDot').className = 'w-2.5 h-2.5 rounded-full bg-indigo-400';
+            driveSyncNow();
+          }
+        }
+      });
+      client.requestAccessToken();
+    }
+
+    async function driveSyncNow() {
+      if (!state.driveToken) return showToast('Log eerst in via "Inloggen & Synchroniseren".', 'info');
+      const status = document.getElementById('driveModalStatus');
+      try {
+        status.textContent = 'Bezig met zoeken op Google Drive...';
+        const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${state.driveToken}` }
+        });
+        const searchData = await searchRes.json();
+        const file = searchData.files?.[0];
+
+        if (file) {
+          state.driveFileId = file.id;
+          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
+            headers: { Authorization: `Bearer ${state.driveToken}` }
+          });
+          const text = await dlRes.text();
+          if (text && !text.trim().startsWith('<')) {
+            const remoteSongs = JSON.parse(text);
+            if (Array.isArray(remoteSongs)) {
+              const map = new Map();
+              [...state.songs, ...remoteSongs].forEach(s => {
+                const prev = map.get(s.id);
+                if (!prev || (s.lastModified || 0) >= (prev.lastModified || 0)) map.set(s.id, s);
+              });
+              state.songs = Array.from(map.values());
+              if (!state.songs.some(s => s.id === state.activeId)) state.activeId = state.songs[0]?.id || null;
+              sbSaveLocal();
+              sbRenderList();
+              sbRenderDetail();
+            }
+          }
+          // Upload samengevoegde versie terug
+          await fetch(`https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=media`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${state.driveToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(state.songs)
+          });
+        } else {
+          const meta = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+          form.append('file', new Blob([JSON.stringify(state.songs)], { type: 'application/json' }));
+          const upRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${state.driveToken}` },
+            body: form
+          });
+          const upData = await upRes.json();
+          state.driveFileId = upData.id;
+        }
+        status.textContent = '✓ Gesynchroniseerd met Google Drive!';
+        showToast('Google Drive sync voltooid!', 'success');
+      } catch (e) {
+        status.textContent = 'Fout bij synchroniseren.';
+        showToast('Sync mislukt.', 'error');
       }
+    }
+
+    // =====================================================
+    // 10. HELPERS & INIT
+    // =====================================================
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const cls = type === 'success' ? 'bg-emerald-950 border-emerald-500/40 text-emerald-200'
+                : type === 'error' ? 'bg-rose-950 border-rose-500/40 text-rose-200'
+                : 'bg-slate-900 border-slate-700 text-slate-200';
+      el.className = `px-3 py-2 rounded-xl border text-xs font-medium shadow-lg ${cls}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
       sbLoadLocal();
       sbRenderList();
       sbRenderDetail();
