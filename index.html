@@ -859,12 +859,15 @@
 
     function sbToggleYtLoop() {
       ytLoopActive = !ytLoopActive;
-      document.getElementById('btnYtLoop').classList.toggle('bg-indigo-600', ytLoopActive);
+      const btn = document.getElementById('btnYtLoop');
+      btn.classList.toggle('bg-rose-600', ytLoopActive);
+      btn.classList.toggle('bg-slate-800', !ytLoopActive);
       clearInterval(ytLoopTimer);
       if (ytLoopActive) {
         if (ytLoopA == null || ytLoopB == null || ytLoopB <= ytLoopA) {
           ytLoopActive = false;
-          document.getElementById('btnYtLoop').classList.remove('bg-indigo-600');
+          btn.classList.remove('bg-rose-600');
+          btn.classList.add('bg-slate-800');
           return showToast('Stel eerst punt A en B in (B > A)');
         }
         ytLoopTimer = setInterval(() => {
