@@ -841,6 +841,18 @@
       else { ytLoopB = t; document.getElementById('lblLoopB').textContent = t + 's'; }
     }
 
+    function sbNudgeLoopPoint(point, delta) {
+      if (point === 'a') {
+        if (ytLoopA == null) return showToast('Stel eerst punt A in');
+        ytLoopA = Math.max(0, Math.round((ytLoopA + delta) * 10) / 10);
+        document.getElementById('lblLoopA').textContent = ytLoopA + 's';
+      } else {
+        if (ytLoopB == null) return showToast('Stel eerst punt B in');
+        ytLoopB = Math.max(0, Math.round((ytLoopB + delta) * 10) / 10);
+        document.getElementById('lblLoopB').textContent = ytLoopB + 's';
+      }
+    }
+
     function sbToggleYtLoop() {
       ytLoopActive = !ytLoopActive;
       document.getElementById('btnYtLoop').classList.toggle('bg-indigo-600', ytLoopActive);
