@@ -363,52 +363,61 @@
     function normalizeSong(s) {
       if (!s || typeof s !== 'object') return null;
 
-      // Vang alle mogelijke veldnamen uit eerdere versies op
+      // 1. YouTube URL uit alle mogelijke veldnamen halen
       const rawYt = s.ytUrl || s.youtubeUrl || s.youtube || s.yt || s.videoUrl || s.ytLink || '';
-      let rawSchema = typeof s.schema === 'string' ? s.schema
-        : (typeof s.chords === 'string' ? s.chords
-        : (typeof s.chordSchema === 'string' ? s.chordSchema
-        : (typeof s.progression === 'string' ? s.progression : '')));
-      let rawLyrics = typeof s.lyrics === 'string' ? s.lyrics
-        : (typeof s.fullLyrics === 'string' ? s.fullLyrics
-        : (typeof s.text === 'string' ? s.text : ''));
-      const rawRiffs = typeof s.riffs === 'string' ? s.riffs
-        : (typeof s.melody === 'string' ? s.melody
-        : (typeof s.notes === 'string' ? s.notes : ''));
 
-      // Herstel uit oude sections-array als schema/lyrics nog leeg zijn
-      const secs = Array.isArray(s.sections) ? s.sections : (Array.isArray(s.blocks) ? s.blocks : []);
-      if (secs.length) {
-        if (!rawSchema.trim()) {
-          const fromSec = secs
+      // 2. Akkoordenschema: eerst quickSchema, dan sections[].measures, dan schema
+      let rawSchema = (typeof s.schema === 'string') ? s.schema : '';
+      const schemaHasChords = rawSchema.replace(/\[.*?\]/g, '').trim().length > 0;
+
+      if (!schemaHasChords) {
+        if (typeof s.quickSchema === 'string' && s.quickSchema.trim()) {
+          rawSchema = s.quickSchema.trim();
+        } else if (Array.isArray(s.sections) && s.sections.length) {
+          const fromSec = s.sections
             .map(sec => {
               const name = sec.name || sec.label || sec.title || 'Onderdeel';
-              const c = sec.chords || sec.schema || sec.progression || '';
-              return c ? `[${name}]\n${c}`.trim() : '';
+              const c = (sec.measures || sec.chords || sec.schema || sec.progression || '').trim();
+              return c ? `[${name}]\n${c}` : '';
             })
             .filter(Boolean)
             .join('\n\n');
           if (fromSec) rawSchema = fromSec;
         }
-        if (!rawLyrics.trim()) {
-          const fromSecL = secs
-            .map(sec => {
-              const name = sec.name || sec.label || sec.title || 'Onderdeel';
-              const l = sec.lyrics || sec.text || '';
-              return l ? `[${name}]\n${l}`.trim() : '';
-            })
-            .filter(Boolean)
-            .join('\n\n');
-          if (fromSecL) rawLyrics = fromSecL;
-        }
+      }
+
+      // 3. Songtekst
+      let rawLyrics = (typeof s.lyrics === 'string' && s.lyrics.trim()) ? s.lyrics : '';
+      if (!rawLyrics && Array.isArray(s.sections) && s.sections.length) {
+        rawLyrics = s.sections
+          .map(sec => {
+            const name = sec.name || sec.label || sec.title || 'Onderdeel';
+            const l = (sec.lyrics || sec.text || '').trim();
+            return l ? `[${name}]\n${l}` : '';
+          })
+          .filter(Boolean)
+          .join('\n\n');
+      }
+
+      // 4. Riffs: ondersteunt zowel tekst als lijst [{ name, notes }]
+      let rawRiffs = '';
+      if (typeof s.riffs === 'string') {
+        rawRiffs = s.riffs;
+      } else if (Array.isArray(s.riffs) && s.riffs.length) {
+        rawRiffs = s.riffs
+          .map(r => (typeof r === 'string' ? r : `${r.name ? r.name + ': ' : ''}${r.notes || ''}`))
+          .filter(Boolean)
+          .join('\n');
+      } else if (typeof s.melody === 'string') {
+        rawRiffs = s.melody;
       }
 
       return {
-        ...s, // behoud onbekende oude velden zodat niets ooit verloren gaat!
+        ...s, // alle oude velden blijven veilig bewaard
         id: s.id || ('song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-        title: s.title || s.name || 'Zonder titel',
+        title: (s.title || s.name || 'Zonder titel').trim(),
         artist: s.artist || '',
-        status: s.status || 'Uitzoeken',
+        status: s.status ? (s.status.charAt(0).toUpperCase() + s.status.slice(1).toLowerCase()) : 'Uitzoeken',
         key: s.key || 'C',
         bpm: Number(s.bpm) || 100,
         timeSig: s.timeSig || s.timeSignature || '4/4',
@@ -759,25 +768,47 @@
     function initYtPlayer(videoId) {
       const fb = document.getElementById('sbYtFallback');
       const host = document.getElementById('sbYtPlayerHost');
-      fb.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1`;
+      if (!videoId) return;
+
+      fb.src = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0`;
 
       if (ytApiReady && window.YT && window.YT.Player) {
         fb.classList.add('hidden');
         host.classList.remove('hidden');
+
         if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-          ytPlayer.loadVideoById(videoId);
-        } else {
-          ytPlayer = new YT.Player('sbYtPlayerHost', {
-            videoId,
-            playerVars: { rel: 0, modestbranding: 1 },
-            events: {
-              onError: () => {
-                host.classList.add('hidden');
-                fb.classList.remove('hidden');
-              }
-            }
-          });
+          try {
+            ytPlayer.loadVideoById(videoId);
+            return;
+          } catch (e) {
+            try { ytPlayer.destroy(); } catch (_) {}
+            ytPlayer = null;
+          }
         }
+
+        // Maak een verse container zodat de API altijd netjes koppelt
+        const parent = host.parentNode;
+        const fresh = document.createElement('div');
+        fresh.id = 'sbYtPlayerHost';
+        fresh.className = 'w-full h-full';
+        parent.replaceChild(fresh, host);
+
+        ytPlayer = new YT.Player('sbYtPlayerHost', {
+          videoId,
+          playerVars: {
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            origin: location.protocol.startsWith('http') ? location.origin : undefined
+          },
+          events: {
+            onError: () => {
+              const h = document.getElementById('sbYtPlayerHost');
+              if (h) h.classList.add('hidden');
+              fb.classList.remove('hidden');
+            }
+          }
+        });
       } else {
         host.classList.add('hidden');
         fb.classList.remove('hidden');
