@@ -249,8 +249,9 @@
     }
 
     // Zet "%" om naar de vorige echte maat binnen een maatreeks
+    // Ondersteunt zowel "|" als "/" als scheidingsteken bij invoer (weergave blijft altijd "|")
     function resolveMeasuresList(measuresStr) {
-      const parts = String(measuresStr || '').split('|').map(s => s.trim()).filter(Boolean);
+      const parts = String(measuresStr || '').split(/[|/]/).map(s => s.trim()).filter(Boolean);
       let last = '';
       return parts.map(p => {
         if (p === '%') return { raw: '%', resolved: last || '1' };
@@ -965,7 +966,7 @@
             </div>
 
             <div class="sb-edit-only">
-              <input value="${escapeAttr(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value)" placeholder="1 | 5 | 6m | 4" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs font-mono text-slate-200" />
+              <input value="${escapeAttr(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value)" placeholder="1 / 5 / 6m / 4 (of met |)" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs font-mono text-slate-200" />
             </div>
             ${showChords ? `<div id="sbMeasurePreview-${idx}" class="flex flex-wrap items-center gap-1.5">${renderMeasuresLine(sec.measures, effKey)}</div>` : ''}
 
