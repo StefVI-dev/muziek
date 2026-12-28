@@ -170,7 +170,9 @@
     // 1. STATE & STANDAARDDATA
     // =====================================================
     const STORAGE_KEY = 'muziek_songbook_v2';
+    const LEGACY_STORAGE_KEYS = ['muziek_songbook_v1', 'muziek_songbook'];
     const CLIENT_ID_KEY = 'muziek_drive_client_id';
+    const DEFAULT_CLIENT_ID = '749037711333-bj4338s3km4r4m2446c34enid9p8ao8t.apps.googleusercontent.com';
     const DRIVE_FILE_NAME = 'muziek_songbook.json';
 
     const KEYS_ALL = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb'];
@@ -410,17 +412,22 @@
     }
 
     function sbLoadLocal() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
+      // Zoek in de huidige én eventuele oude opslagsleutels zodat er nooit liedjes verdwijnen
+      const keysToCheck = [STORAGE_KEY, ...LEGACY_STORAGE_KEYS];
+      for (const k of keysToCheck) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) {
-            state.songs = parsed;
-            state.activeId = parsed[0].id;
+          const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.songs) ? parsed.songs : null);
+          if (list && list.length) {
+            state.songs = list;
+            state.activeId = list[0].id;
+            if (k !== STORAGE_KEY) sbSaveLocal(); // Migreer veilig naar v2
             return;
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
       state.songs = [sbDefaultSong()];
       state.activeId = state.songs[0].id;
       sbSaveLocal();
@@ -980,7 +987,8 @@
     }
 
     function openDriveModal() {
-      document.getElementById('driveClientIdInput').value = localStorage.getItem(CLIENT_ID_KEY) || '';
+      const savedId = localStorage.getItem(CLIENT_ID_KEY) || DEFAULT_CLIENT_ID;
+      document.getElementById('driveClientIdInput').value = savedId;
       document.getElementById('driveModal').classList.remove('hidden');
     }
     function closeDriveModal() {
@@ -988,14 +996,20 @@
     }
 
     function driveConnectAndSync() {
-      const cid = document.getElementById('driveClientIdInput').value.trim();
+      const cid = document.getElementById('driveClientIdInput').value.trim() || DEFAULT_CLIENT_ID;
       if (!cid) return showToast('Vul eerst je Google Client ID in.', 'error');
       localStorage.setItem(CLIENT_ID_KEY, cid);
-      if (!window.google?.accounts?.oauth2) return showToast('Google library nog niet geladen.', 'error');
+      if (!window.google?.accounts?.oauth2) {
+        return showToast('Google library nog niet geladen. Wacht 2 seconden en probeer opnieuw.', 'error');
+      }
       const client = google.accounts.oauth2.initTokenClient({
         client_id: cid,
         scope: 'https://www.googleapis.com/auth/drive.file',
         callback: (res) => {
+          if (res.error) {
+            document.getElementById('driveModalStatus').textContent = 'Login geweigerd of mislukt: ' + res.error;
+            return showToast('Google login mislukt.', 'error');
+          }
           if (res.access_token) {
             state.driveToken = res.access_token;
             document.getElementById('driveStatusText').textContent = 'Drive verbonden';
@@ -1013,9 +1027,10 @@
       try {
         status.textContent = 'Bezig met zoeken op Google Drive...';
         const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
-        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
           headers: { Authorization: `Bearer ${state.driveToken}` }
         });
+        if (!searchRes.ok) throw new Error('Drive zoeken mislukt (' + searchRes.status + ')');
         const searchData = await searchRes.json();
         const file = searchData.files?.[0];
 
@@ -1024,12 +1039,17 @@
           const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
             headers: { Authorization: `Bearer ${state.driveToken}` }
           });
+          if (!dlRes.ok) throw new Error('Drive lezen mislukt (' + dlRes.status + ')');
           const text = await dlRes.text();
           if (text && !text.trim().startsWith('<')) {
-            const remoteSongs = JSON.parse(text);
-            if (Array.isArray(remoteSongs)) {
+            const parsed = JSON.parse(text);
+            const remoteSongs = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.songs) ? parsed.songs : []);
+            if (remoteSongs.length) {
+              // Laat een ongewijzigd demo-liedje de echte Drive-liedjes niet vervuilen
+              const localClean = state.songs.filter(s => !(s.id === 'song_demo_1' && remoteSongs.length > 0));
               const map = new Map();
-              [...state.songs, ...remoteSongs].forEach(s => {
+              [...localClean, ...remoteSongs].forEach(s => {
+                if (!s || !s.id) return;
                 const prev = map.get(s.id);
                 if (!prev || (s.lastModified || 0) >= (prev.lastModified || 0)) map.set(s.id, s);
               });
@@ -1041,11 +1061,12 @@
             }
           }
           // Upload samengevoegde versie terug
-          await fetch(`https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=media`, {
+          const patchRes = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=media`, {
             method: 'PATCH',
             headers: { Authorization: `Bearer ${state.driveToken}`, 'Content-Type': 'application/json' },
             body: JSON.stringify(state.songs)
           });
+          if (!patchRes.ok) throw new Error('Drive opslaan mislukt (' + patchRes.status + ')');
         } else {
           const meta = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
           const form = new FormData();
@@ -1056,14 +1077,15 @@
             headers: { Authorization: `Bearer ${state.driveToken}` },
             body: form
           });
+          if (!upRes.ok) throw new Error('Drive aanmaken mislukt (' + upRes.status + ')');
           const upData = await upRes.json();
           state.driveFileId = upData.id;
         }
-        status.textContent = '✓ Gesynchroniseerd met Google Drive!';
-        showToast('Google Drive sync voltooid!', 'success');
+        status.textContent = `✓ Gesynchroniseerd met Google Drive! (${state.songs.length} liedjes)`;
+        showToast(`Google Drive sync voltooid (${state.songs.length} liedjes)!`, 'success');
       } catch (e) {
-        status.textContent = 'Fout bij synchroniseren.';
-        showToast('Sync mislukt.', 'error');
+        status.textContent = 'Fout bij synchroniseren: ' + (e.message || 'onbekende fout');
+        showToast('Sync mislukt: ' + (e.message || ''), 'error');
       }
     }
 
