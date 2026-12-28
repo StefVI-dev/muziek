@@ -283,17 +283,36 @@
             <div class="sb-edit-only flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">Opbouw, Maten &amp; Songtekst</h3>
-                <p class="text-[11px] text-slate-400">Typ cijfers per maat met <code class="text-indigo-300">|</code> (bijv. <code class="text-indigo-300">1 | 5 | 6m | 4</code> of <code class="text-emerald-300">b7 | 4m</code>).</p>
+                <p class="text-[11px] text-slate-400">Typ cijfers per maat met <code class="text-indigo-300">|</code> en <code class="text-emerald-300">%</code> om te herhalen (bijv. <code class="text-indigo-300">1 | 5 | % | 4</code>).</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <button onclick="openLyricsImportModal()" class="px-3 py-1.5 rounded-xl bg-studio-800 hover:bg-studio-700 border border-slate-700 text-indigo-300 text-xs font-semibold transition cursor-pointer">
                   Slim tekst importeren
+                </button>
+                <button onclick="sbAddSoloSection()" class="px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition cursor-pointer">
+                  + Solo / Intermezzo
                 </button>
                 <button onclick="sbAddSection()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition cursor-pointer">
                   + Onderdeel
                 </button>
               </div>
             </div>
+
+            <!-- Snel akkoordenschema-veld met [Onderdeel] en % herhaling -->
+            <details class="sb-edit-only bg-studio-950/70 border border-slate-800 rounded-xl p-3 space-y-2.5">
+              <summary class="text-xs font-bold text-indigo-300 cursor-pointer hover:text-indigo-200 select-none">
+                Snel akkoordenschema typen met [Onderdeel] &amp; % (zonder tekst)
+              </summary>
+              <p class="text-[11px] text-slate-400 leading-relaxed">
+                Typ per regel bijv. <code class="text-indigo-300">[Verse] 1 | 5 | 6m | 4</code>, <code class="text-emerald-300">[Chorus] 4 | 5 | 1 | %</code> of <code class="text-amber-300">[Verse 2] %</code>. Klik daarna op <strong>Zet over naar onderdelen</strong> — je bestaande songtekst blijft gewoon staan!
+              </p>
+              <textarea id="sbQuickChordSchemaInput" rows="4" placeholder="[Verse] 1 | 5 | 6m | 4&#10;[Chorus] 4 | 5 | 1 | %&#10;[Verse 2] %" class="w-full bg-studio-900 border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
+              <div class="flex justify-end">
+                <button onclick="sbApplyQuickChordSchema()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer">
+                  Zet over naar onderdelen
+                </button>
+              </div>
+            </details>
 
             <div id="sbSectionsContainer" class="space-y-3"></div>
           </div>
@@ -543,6 +562,10 @@
     };
 
     const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const NOTE_NAMES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    // Kruis-toonsoorten in majeur: G(7), D(2), A(9), E(4), B(11), F#/Gb(6) -> gebruik #
+    const SHARP_MAJOR_KEYS = new Set([2, 4, 6, 7, 9, 11]);
     const MAJOR_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
     const STORAGE_KEY_SONGS = 'muziek_songbook_v1';
     const STORAGE_KEY_SETLIST = 'muziek_songbook_setlist_v1';
@@ -932,38 +955,17 @@
       sbRenderDetail();
     }
 
-    function nashvilleTokenToChord(token, keyRoot, transposeOffset, capo) {
-      const match = token.trim().match(/^([b#]?)([1-7])(.*)$/);
-      if (!match) return token;
-      const [, acc, degStr, suffix] = match;
-      let semi = MAJOR_INTERVALS[Number(degStr) - 1];
-      if (acc === 'b') semi -= 1;
-      if (acc === '#') semi += 1;
-      const effectiveRoot = (keyRoot + transposeOffset - capo + 24) % 12;
-      return `${NOTE_NAMES[(effectiveRoot + semi + 12) % 12]}${suffix}`;
-    }
-
-    function renderNashvilleMeasureLine(measuresStr, keyRoot) {
-      const capo = sbGetActiveSong()?.capo || 0;
-      const bars = (measuresStr || '').split('|').map(b => b.trim()).filter(Boolean);
-      if (bars.length === 0) return `<div class="text-xs text-slate-500 italic py-1">Geen maten ingevuld.</div>`;
-      const cells = bars.map(bar => {
-        const content = bar.split(/\s+/).filter(Boolean).map(tok => {
-          const chord = nashvilleTokenToChord(tok, keyRoot, state.transposeOffset, capo);
-          if (state.notationMode === 'numbers') return `<span class="font-extrabold text-indigo-300" style="font-size:${state.fontSize}px">${escapeHtml(tok)}</span>`;
-          if (state.notationMode === 'chords') return `<span class="font-extrabold text-emerald-300" style="font-size:${state.fontSize}px">${escapeHtml(chord)}</span>`;
-          return `<span class="inline-flex flex-col items-center leading-tight"><span class="font-extrabold text-indigo-300" style="font-size:${state.fontSize}px">${escapeHtml(tok)}</span><span class="text-[11px] font-semibold text-emerald-300/90">${escapeHtml(chord)}</span></span>`;
-        }).join('<span class="text-slate-600 mx-1">·</span>');
-        return `<div class="bg-studio-900 border border-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-center gap-1 min-h-[46px]">${content}</div>`;
-      }).join('');
-      return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${cells}</div>`;
-    }
-
     function sbRenderDetail() {
       const song = sbGetActiveSong();
-      document.getElementById('sbEmptyState').classList.toggle('hidden', !!song);
-      document.getElementById('sbEditorContainer').classList.toggle('hidden', !song);
-      if (!song) return;
+      const emptyEl = document.getElementById('sbEmptyState');
+      const editorEl = document.getElementById('sbEditorContainer');
+      if (!song) {
+        emptyEl.classList.remove('hidden');
+        editorEl.classList.add('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      editorEl.classList.remove('hidden');
 
       document.getElementById('sbTitleInput').value = song.title || '';
       document.getElementById('sbArtistInput').value = song.artist || '';
@@ -975,13 +977,233 @@
       document.getElementById('sbTransposeLabel').textContent = state.transposeOffset === 0 ? '0' : `${state.transposeOffset > 0 ? '+' : ''}${state.transposeOffset}`;
       document.getElementById('sbYoutubeInput').value = song.youtubeUrl || '';
 
-      sbUpdateSetlistBtnUI();
       sbSetNotationMode(state.notationMode);
       sbSetLayoutMode(state.layoutMode);
       sbRenderRiffs();
       sbRenderAudioMemos();
       sbLoadYouTubeFromSong(song.youtubeUrl);
       sbUpdateDroneUI();
+      sbUpdateSetlistBtnUI();
+    }
+
+    function nashvilleTokenToChord(token, keyRoot, transposeOffset, capo) {
+      const clean = token.trim();
+      const match = clean.match(/^([b#]?)([1-7])(.*)$/);
+      if (!match) return clean;
+      const [, acc, degStr, suffix] = match;
+      let semi = MAJOR_INTERVALS[Number(degStr) - 1];
+      if (acc === 'b') semi -= 1;
+      if (acc === '#') semi += 1;
+      const effectiveRoot = (keyRoot + transposeOffset - capo + 24) % 12;
+      const scaleNotes = SHARP_MAJOR_KEYS.has(effectiveRoot) ? NOTE_NAMES_SHARP : NOTE_NAMES_FLAT;
+      return `${scaleNotes[(effectiveRoot + semi + 12) % 12]}${suffix}`;
+    }
+
+    function resolveMeasureRepeats(measuresStr) {
+      const rawBars = (measuresStr || '').split('|').map(b => b.trim()).filter(Boolean);
+      const resolved = [];
+      rawBars.forEach((bar) => {
+        if (bar === '%') {
+          resolved.push({ display: '%', effective: resolved.length ? resolved[resolved.length - 1].effective : '%' });
+        } else {
+          resolved.push({ display: bar, effective: bar });
+        }
+      });
+      return resolved;
+    }
+
+    function renderNashvilleMeasureLine(measuresStr, keyRoot) {
+      const capo = sbGetActiveSong()?.capo || 0;
+      const bars = resolveMeasureRepeats(measuresStr);
+      if (bars.length === 0) return `<div class="text-xs text-slate-500 italic py-1">Geen maten ingevuld.</div>`;
+      const cells = bars.map(barObj => {
+        const isRepeatBar = barObj.display === '%';
+        const effectiveTokens = barObj.effective.split(/\s+/).filter(Boolean);
+        const content = isRepeatBar
+          ? (() => {
+              const effChord = effectiveTokens.map(t => nashvilleTokenToChord(t, keyRoot, state.transposeOffset, capo)).join(' · ');
+              if (state.notationMode === 'numbers') return `<span class="font-extrabold text-amber-300" style="font-size:${state.fontSize}px">%</span>`;
+              if (state.notationMode === 'chords') return `<span class="font-extrabold text-amber-300" style="font-size:${state.fontSize}px">%</span>`;
+              return `<span class="inline-flex flex-col items-center leading-tight"><span class="font-extrabold text-amber-300" style="font-size:${state.fontSize}px">%</span><span class="text-[11px] font-semibold text-emerald-300/70">${escapeHtml(effChord)}</span></span>`;
+            })()
+          : effectiveTokens.map(tok => {
+              const chord = nashvilleTokenToChord(tok, keyRoot, state.transposeOffset, capo);
+              if (state.notationMode === 'numbers') return `<span class="font-extrabold text-indigo-300" style="font-size:${state.fontSize}px">${escapeHtml(tok)}</span>`;
+              if (state.notationMode === 'chords') return `<span class="font-extrabold text-emerald-300" style="font-size:${state.fontSize}px">${escapeHtml(chord)}</span>`;
+              return `<span class="inline-flex flex-col items-center leading-tight"><span class="font-extrabold text-indigo-300" style="font-size:${state.fontSize}px">${escapeHtml(tok)}</span><span class="text-[11px] font-semibold text-emerald-300/90">${escapeHtml(chord)}</span></span>`;
+            }).join('<span class="text-slate-600 mx-1">·</span>');
+        return `<div class="bg-studio-900 border border-slate-800 rounded-xl px-2.5 py-2 flex items-center justify-center gap-1 min-h-[46px]">${content}</div>`;
+      }).join('');
+      return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${cells}</div>`;
+    }
+
+    function sbRenderSections() {
+      const song = sbGetActiveSong();
+      const container = document.getElementById('sbSectionsContainer');
+      if (!song) return;
+      if (!song.sections || song.sections.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-4">Nog geen onderdelen.</div>`;
+        return;
+      }
+      const showMaten = state.layoutMode === 'nashville' || state.layoutMode === 'split';
+      const showLyrics = state.layoutMode === 'lyrics' || state.layoutMode === 'split';
+
+      container.innerHTML = song.sections.map((sec, idx) => {
+        const isInst = !!sec.isInstrumental;
+        return `
+        <div class="${isInst ? 'bg-amber-950/20 border-amber-500/30' : 'bg-studio-950/60 border-slate-800'} border rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            ${state.singAlong
+              ? `<div class="text-sm font-bold ${isInst ? 'text-amber-300' : 'text-indigo-300'}">${isInst ? '🎸 ' : ''}${escapeHtml(sec.name)}</div>`
+              : `<input type="text" value="${escapeHtml(sec.name)}" oninput="sbUpdateSection(${idx}, 'name', this.value)" placeholder="Onderdeel (bijv. Strofe, Refrein, Brug)" class="flex-1 min-w-[140px] bg-transparent text-sm font-bold ${isInst ? 'text-amber-300' : 'text-indigo-300'} placeholder-slate-500 focus:outline-none focus:bg-studio-900 rounded-lg px-2 py-0.5 -ml-2 transition" />`
+            }
+            <div class="sb-edit-only flex items-center gap-1 flex-wrap">
+              <button onclick="sbCopyChordsToNext(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-emerald-300 hover:text-white hover:bg-studio-800 rounded cursor-pointer" title="Kopieer alleen de akkoorden naar het volgende onderdeel (tekst blijft behouden)">♫ Akkoorden ↓</button>
+              <button onclick="sbDuplicateSection(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-indigo-300 hover:text-white hover:bg-studio-800 rounded cursor-pointer" title="Herneem / dupliceer dit onderdeel met akkoorden en tekst">⧉ Alles</button>
+              <button onclick="sbMoveSection(${idx}, -1)" class="p-1 text-xs text-slate-500 hover:text-white cursor-pointer" title="Omhoog">↑</button>
+              <button onclick="sbMoveSection(${idx}, 1)" class="p-1 text-xs text-slate-500 hover:text-white cursor-pointer" title="Omlaag">↓</button>
+              <button onclick="sbDeleteSection(${idx})" class="p-1 text-xs text-slate-500 hover:text-rose-400 cursor-pointer" title="Verwijder">✕</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 ${state.layoutMode === 'split' && !state.singAlong && !isInst ? 'md:grid-cols-2' : ''} gap-3">
+            ${showMaten ? `
+              <div class="space-y-2">
+                ${renderNashvilleMeasureLine(sec.measures, song.keyRoot)}
+                ${state.singAlong ? '' : `<input type="text" value="${escapeHtml(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value, true)" placeholder="1 | 5 | % | 4" class="w-full bg-studio-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500" />`}
+              </div>` : ''}
+            ${isInst
+              ? `<div class="text-xs font-semibold text-amber-300/90 italic py-1">[ ${escapeHtml(sec.name || 'Solo / Instrumentaal')} ]</div>`
+              : (showLyrics ? `
+                <div>
+                  ${state.singAlong
+                    ? `<div class="whitespace-pre-wrap text-slate-100 leading-relaxed font-medium" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '—')}</div>`
+                    : `<textarea rows="1" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';sbUpdateSection(${idx}, 'lyrics', this.value)" placeholder="Songtekst..." class="w-full min-h-[100px] overflow-hidden resize-none bg-studio-900/80 border border-slate-800 rounded-xl p-3 text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics)}</textarea>`}
+                </div>` : '')}
+          </div>
+        </div>`;
+      }).join('');
+      container.querySelectorAll('textarea').forEach(ta => {
+        ta.style.height = 'auto';
+        ta.style.height = ta.scrollHeight + 'px';
+      });
+    }
+
+    function sbAddSection() {
+      const song = sbGetActiveSong();
+      if (!song) return;
+      const presets = ['Intro', 'Strofe', 'Pre-Chorus', 'Refrein', 'Brug', 'Outro'];
+      if (!song.sections) song.sections = [];
+      song.sections.push({
+        id: 'sec_' + Date.now(),
+        name: presets[song.sections.length % presets.length],
+        measures: '1 | 4 | 5 | 1',
+        lyrics: ''
+      });
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+    }
+
+    function sbAddSoloSection() {
+      const song = sbGetActiveSong();
+      if (!song) return;
+      if (!song.sections) song.sections = [];
+      song.sections.push({
+        id: 'sec_' + Date.now(),
+        name: 'Solo / Intermezzo',
+        measures: '1 | 4 | 5 | 1',
+        lyrics: '',
+        isInstrumental: true
+      });
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+      showToast('Solo / Intermezzo toegevoegd.', 'success');
+    }
+
+    function sbCopyChordsToNext(idx) {
+      const song = sbGetActiveSong();
+      if (!song?.sections?.[idx]) return;
+      const srcMeasures = song.sections[idx].measures || '';
+      const next = song.sections[idx + 1];
+      if (!next) {
+        song.sections.push({
+          id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name: `${song.sections[idx].name} (vervolg)`,
+          measures: srcMeasures,
+          lyrics: ''
+        });
+        showToast('Nieuw onderdeel aangemaakt met gekopieerde akkoorden.', 'success');
+      } else {
+        next.measures = srcMeasures;
+        showToast(`Akkoorden gekopieerd naar "${next.name}".`, 'success');
+      }
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+    }
+
+    function sbApplyQuickChordSchema() {
+      const song = sbGetActiveSong();
+      const inputEl = document.getElementById('sbQuickChordSchemaInput');
+      const raw = (inputEl?.value || '').trim();
+      if (!song || !raw) {
+        showToast('Typ eerst een schema met [Onderdeel].', 'info');
+        return;
+      }
+      if (!song.sections) song.sections = [];
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+      let lastMeasuresByBaseName = new Map();
+      let lastMeasures = '';
+
+      lines.forEach(line => {
+        const m = line.match(/^\[([^\]]+)\]\s*(.*)$/);
+        if (m) {
+          const name = m[1].trim();
+          let measures = m[2].trim();
+          const baseName = name.replace(/\s*\d+$/, '').toLowerCase();
+          if (measures === '%' || measures === '') {
+            measures = lastMeasuresByBaseName.get(baseName) || lastMeasures || '';
+          }
+          if (measures) {
+            lastMeasuresByBaseName.set(baseName, measures);
+            lastMeasures = measures;
+          }
+          parsed.push({ name, measures });
+        }
+      });
+
+      if (parsed.length === 0) {
+        showToast('Geen geldige [Onderdeel]-regels gevonden.', 'info');
+        return;
+      }
+
+      let updatedCount = 0;
+      let addedCount = 0;
+
+      parsed.forEach(item => {
+        const target = song.sections.find(s => (s.name || '').trim().toLowerCase() === item.name.toLowerCase());
+        if (target) {
+          target.measures = item.measures;
+          updatedCount++;
+        } else {
+          song.sections.push({
+            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: item.name,
+            measures: item.measures,
+            lyrics: '',
+            isInstrumental: /solo|intermezzo|instrumentaal|intro|outro/i.test(item.name)
+          });
+          addedCount++;
+        }
+      });
+
+      song.lastModified = Date.now();
+      sbSaveLocal();
+      sbRenderSections();
+      showToast(`Schema verwerkt: ${updatedCount} bijgewerkt, ${addedCount} toegevoegd.`, 'success');
     }
 
     function sbTranspose(delta) {
@@ -1009,67 +1231,6 @@
         const b = document.getElementById(`sbLay-${m}`);
         b.className = m === mode ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white cursor-pointer' : 'px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-400 hover:text-white cursor-pointer';
       });
-      sbRenderSections();
-    }
-
-    function sbRenderSections() {
-      const song = sbGetActiveSong();
-      const container = document.getElementById('sbSectionsContainer');
-      if (!song) return;
-      if (!song.sections || song.sections.length === 0) {
-        container.innerHTML = `<div class="text-xs text-slate-500 text-center py-4">Nog geen onderdelen.</div>`;
-        return;
-      }
-      const showMaten = state.layoutMode === 'nashville' || state.layoutMode === 'split';
-      const showLyrics = state.layoutMode === 'lyrics' || state.layoutMode === 'split';
-
-      container.innerHTML = song.sections.map((sec, idx) => `
-        <div class="bg-studio-950/60 border border-slate-800 rounded-2xl p-3.5 sm:p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            ${state.singAlong
-              ? `<div class="text-sm font-bold text-indigo-300">${escapeHtml(sec.name)}</div>`
-              : `<input type="text" value="${escapeHtml(sec.name)}" oninput="sbUpdateSection(${idx}, 'name', this.value)" placeholder="Onderdeel (bijv. Strofe, Refrein, Brug)" class="flex-1 bg-transparent text-sm font-bold text-indigo-300 placeholder-slate-500 focus:outline-none focus:bg-studio-900 rounded-lg px-2 py-0.5 -ml-2 transition" />`
-            }
-            <div class="sb-edit-only flex items-center gap-1">
-              <button onclick="sbDuplicateSection(${idx})" class="px-1.5 py-0.5 text-[11px] font-semibold text-indigo-300 hover:text-white hover:bg-studio-800 rounded cursor-pointer" title="Herneem / dupliceer dit onderdeel met akkoorden">⧉ Herneem</button>
-              <button onclick="sbMoveSection(${idx}, -1)" class="p-1 text-xs text-slate-500 hover:text-white cursor-pointer" title="Omhoog">↑</button>
-              <button onclick="sbMoveSection(${idx}, 1)" class="p-1 text-xs text-slate-500 hover:text-white cursor-pointer" title="Omlaag">↓</button>
-              <button onclick="sbDeleteSection(${idx})" class="p-1 text-xs text-slate-500 hover:text-rose-400 cursor-pointer" title="Verwijder">✕</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 ${state.layoutMode === 'split' && !state.singAlong ? 'md:grid-cols-2' : ''} gap-3">
-            ${showMaten ? `
-              <div class="space-y-2">
-                ${renderNashvilleMeasureLine(sec.measures, song.keyRoot)}
-                ${state.singAlong ? '' : `<input type="text" value="${escapeHtml(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value, true)" placeholder="1 | 5 | 6m | 4" class="w-full bg-studio-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500" />`}
-              </div>` : ''}
-            ${showLyrics ? `
-              <div>
-                ${state.singAlong
-                  ? `<div class="whitespace-pre-wrap text-slate-100 leading-relaxed font-medium" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '—')}</div>`
-                  : `<textarea rows="1" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';sbUpdateSection(${idx}, 'lyrics', this.value)" placeholder="Songtekst..." class="w-full min-h-[100px] overflow-hidden resize-none bg-studio-900/80 border border-slate-800 rounded-xl p-3 text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics)}</textarea>`}
-              </div>` : ''}
-          </div>
-        </div>`).join('');
-      container.querySelectorAll('textarea').forEach(ta => {
-        ta.style.height = 'auto';
-        ta.style.height = ta.scrollHeight + 'px';
-      });
-    }
-
-    function sbAddSection() {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      const presets = ['Intro', 'Strofe', 'Pre-Chorus', 'Refrein', 'Brug', 'Solo', 'Outro'];
-      if (!song.sections) song.sections = [];
-      song.sections.push({
-        id: 'sec_' + Date.now(),
-        name: presets[song.sections.length % presets.length],
-        measures: '1 | 4 | 5 | 1',
-        lyrics: ''
-      });
-      song.lastModified = Date.now();
-      sbSaveLocal();
       sbRenderSections();
     }
 
@@ -1120,7 +1281,8 @@
         id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         name: src.name,
         measures: src.measures,
-        lyrics: src.lyrics
+        lyrics: src.lyrics,
+        isInstrumental: !!src.isInstrumental
       };
       song.sections.splice(idx + 1, 0, copy);
       song.lastModified = Date.now();
