@@ -778,7 +778,7 @@
 
         if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
           try {
-            ytPlayer.loadVideoById(videoId);
+            ytPlayer.cueVideoById(videoId);
             return;
           } catch (e) {
             try { ytPlayer.destroy(); } catch (_) {}
@@ -796,6 +796,7 @@
         ytPlayer = new YT.Player('sbYtPlayerHost', {
           videoId,
           playerVars: {
+            autoplay: 0,
             rel: 0,
             modestbranding: 1,
             playsinline: 1,
