@@ -306,7 +306,7 @@
     const STORAGE_KEY = 'muziek_songbook_v1';
 
     let songs = [];
-    let activeSongID = null;
+    let  = null;
     let meezangOn = false;
     let mzFontSize = 16;
     let overviewPage = 1;
@@ -366,7 +366,7 @@
       renderSidebar();
       renderActiveSong();
       loadYouTubeApi();
-
+    }
     function normalizeSong(s) {
       if (!s || typeof s !== 'object') return null;
 
@@ -891,12 +891,14 @@
       }
     }
 
-    function sbClearLoop() {
+   function sbClearLoop() {
       ytLoopA = null; ytLoopB = null; ytLoopActive = false;
       clearInterval(ytLoopTimer);
       document.getElementById('lblLoopA').textContent = '--';
       document.getElementById('lblLoopB').textContent = '--';
-      document.getElementById('btnYtLoop').classList.remove('bg-indigo-600');
+      const btn = document.getElementById('btnYtLoop');
+      btn.classList.remove('bg-rose-600');
+      btn.classList.add('bg-slate-800');
     }
 
     // =========================================================================
