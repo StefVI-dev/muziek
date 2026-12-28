@@ -80,9 +80,22 @@
 
       <!-- Overzichtstabel (uitklapbaar) -->
       <section id="sbOverviewBox" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="text-sm font-bold text-white">Overzichtstabel</h2>
-          <button onclick="sbToggleOverview()" class="text-xs text-slate-400 hover:text-white cursor-pointer">Sluiten ✕</button>
+          <div class="flex items-center gap-2 flex-wrap text-xs">
+            <select id="sbOverviewStatusFilter" onchange="sbRenderOverview()" class="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1 text-slate-200">
+              <option value="all">Alle statussen</option>
+              <option value="Uitzoeken">Uitzoeken</option>
+              <option value="Oefenen">Oefenen</option>
+              <option value="In de vingers">In de vingers</option>
+            </select>
+            <select id="sbOverviewSort" onchange="sbRenderOverview()" class="rounded-lg bg-slate-950 border border-slate-800 px-2 py-1 text-slate-200">
+              <option value="title">Sorteer: Lied (A–Z)</option>
+              <option value="artist">Sorteer: Artiest (A–Z)</option>
+              <option value="status">Sorteer: Status</option>
+            </select>
+            <button onclick="sbToggleOverview()" class="text-xs text-slate-400 hover:text-white cursor-pointer ml-1">Sluiten ✕</button>
+          </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
@@ -90,6 +103,7 @@
               <tr class="border-b border-slate-800 text-slate-400">
                 <th class="py-2 pr-3">Titel</th>
                 <th class="py-2 pr-3">Artiest</th>
+                <th class="py-2 pr-3">Status</th>
                 <th class="py-2 pr-3">Toonsoort</th>
                 <th class="py-2 pr-3">BPM</th>
                 <th class="py-2 text-right">Actie</th>
@@ -191,6 +205,7 @@
       songs: [],
       activeId: null,
       meezang: false,
+      meezangView: 'both', // 'both' | 'chords' | 'lyrics'
       fontSize: 16,
       showMode: 'both', // 'both' | 'chords' | 'numbers'
       playingSectionIdx: null,
@@ -493,88 +508,10 @@
       song.lastModified = Date.now();
       sbSaveLocal();
       if (['title', 'artist', 'key', 'status'].includes(field)) sbRenderList();
-      if (['key', 'capo', 'transpose'].includes(field)) sbRenderSections();
-    }
-
-    // =====================================================
-    // 5. SNEL [ONDERDEEL] SCHEMA MET % OVERDRAGEN
-    // =====================================================
-    function sbApplyQuickSchema() {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      const raw = (song.quickSchema || '').trim();
-      if (!raw) return showToast('Vul eerst een [Onderdeel]-schema in.', 'info');
-
-      const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-      const parsed = [];
-      const historyByBase = {};
-
-      lines.forEach(line => {
-        const m = line.match(/^\[([^\]]+)\]\s*(.*)$/);
-        if (!m) return;
-        const name = m[1].trim();
-        let measures = m[2].trim();
-        const baseKey = name.replace(/\s*\d+$/, '').trim().toLowerCase();
-        if (measures === '%' && historyByBase[baseKey]) {
-          measures = historyByBase[baseKey];
-        } else if (measures) {
-          historyByBase[baseKey] = measures;
-        }
-        parsed.push({ name, measures });
-      });
-
-      if (!parsed.length) return showToast('Geen [Onderdeel]-regels herkend.', 'error');
-
-      let updated = 0;
-      parsed.forEach(p => {
-        const match = song.sections.find(s => s.name.trim().toLowerCase() === p.name.toLowerCase());
-        if (match) {
-          if (p.measures) match.measures = p.measures;
-          updated++;
-        } else {
-          song.sections.push({
-            id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-            name: p.name,
-            measures: p.measures || '1 | 4 | 5 | 1',
-            lyrics: ''
-          });
-          updated++;
-        }
-      });
-
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      sbRenderSections();
-      showToast(`${updated} onderdeel/onderdelen bijgewerkt vanuit schema (tekst behouden).`, 'success');
-    }
-
-    // =====================================================
-    // 6. ONDERDEEL-ACTIES (KOPIEER, DUPLICEER, SOLO, SPLITS)
-    // =====================================================
-    function sbAddSection(isInstrumental = false) {
-      const song = sbGetActiveSong();
-      if (!song) return;
-      song.sections.push({
-        id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        name: isInstrumental ? 'Solo / Intermezzo' : `Onderdeel ${song.sections.length + 1}`,
-        measures: '1 | 4 | 5 | 1',
-        lyrics: '',
-        isInstrumental: !!isInstrumental
-      });
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      sbRenderSections();
-    }
-
-    function sbUpdateSection(idx, field, val) {
-      const song = sbGetActiveSong();
-      if (!song?.sections?.[idx]) return;
-      song.sections[idx][field] = val;
-      song.lastModified = Date.now();
-      sbSaveLocal();
-      if (field === 'measures') {
-        const preview = document.getElementById(`sbMeasurePreview-${idx}`);
-        if (preview) preview.innerHTML = renderMeasuresLine(val, getEffectiveKey(song));
+      if (['key', 'capo', 'transpose'].includes(field)) {
+        const effEl = document.getElementById('sbEffectiveKeyLabel');
+        if (effEl) effEl.textContent = getEffectiveKey(song) + ' majeur';
+        sbRenderSections();
       }
     }
 
@@ -853,32 +790,15 @@
               </select>
             </label>
           </div>
-          <div class="text-[11px] text-emerald-300">Klinkende/gespeelde toonsoort: <strong>${effKey} majeur</strong></div>
-        </div>
-
-        <!-- Snel [Onderdeel] akkoordenschema -->
-        <div class="sb-edit-only bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-bold text-slate-200">Snel akkoordenschema met [Onderdeel] en %</span>
-            <button onclick="sbApplyQuickSchema()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer">
-              Zet over naar onderdelen
-            </button>
-          </div>
-          <textarea rows="3" oninput="sbUpdateSongField('quickSchema', this.value)" placeholder="[Verse 1] 1 | 5 | 6m | 4&#10;[Chorus] 4 | 5 | 1 | %&#10;[Verse 2] %" class="w-full rounded-xl bg-slate-950 border border-slate-800 p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">${escapeHtml(song.quickSchema || '')}</textarea>
-        </div>
-
-        <!-- Actiebalk opbouw -->
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <h2 class="text-sm font-bold text-slate-200">Opbouw, Maten &amp; Songtekst</h2>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="btnPlayFull" onclick="sbTogglePlayFullSong()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
-              ${state.playingFullSong ? '■ Stop lied' : '▶ Speel heel lied'}
-            </button>
-            <button onclick="openImportModal()" class="sb-edit-only px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold cursor-pointer">
-              Importeer tekst (Controleer &amp; Splits)
-            </button>
-            <button onclick="sbAddSection(false)" class="sb-edit-only px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold cursor-pointer">+ Onderdeel</button>
-            <button onclick="sbAddSection(true)" class="sb-edit-only px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-semibold cursor-pointer">+ Solo / Intermezzo</button>
+          <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+            <div class="text-[11px] text-emerald-300">Klinkende/gespeelde toonsoort: <strong id="sbEffectiveKeyLabel">${effKey} majeur</strong></div>
+            ${state.meezang ? `
+              <div class="flex items-center gap-1 text-xs">
+                <button onclick="state.meezangView='chords';sbRenderDetail()" class="px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${state.meezangView === 'chords' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Alleen akkoorden</button>
+                <button onclick="state.meezangView='lyrics';sbRenderDetail()" class="px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${state.meezangView === 'lyrics' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Alleen tekst</button>
+                <button onclick="state.meezangView='both';sbRenderDetail()" class="px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${state.meezangView === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Akkoorden + Tekst</button>
+              </div>
+            ` : ''}
           </div>
         </div>
 
@@ -896,6 +816,8 @@
 
       box.innerHTML = song.sections.map((sec, idx) => {
         const isInst = !!sec.isInstrumental;
+        const showChords = !state.meezang || state.meezangView !== 'lyrics';
+        const showLyrics = !state.meezang || state.meezangView !== 'chords';
         return `
           <div class="bg-slate-900 border ${state.playingSectionIdx === idx ? 'border-indigo-400 ring-1 ring-indigo-500/50' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -917,13 +839,50 @@
             <div class="sb-edit-only">
               <input value="${escapeAttr(sec.measures)}" oninput="sbUpdateSection(${idx}, 'measures', this.value)" placeholder="1 | 5 | 6m | 4" class="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs font-mono text-slate-200" />
             </div>
-            <div id="sbMeasurePreview-${idx}" class="flex flex-wrap items-center gap-1.5">${renderMeasuresLine(sec.measures, effKey)}</div>
+            ${showChords ? `<div id="sbMeasurePreview-${idx}" class="flex flex-wrap items-center gap-1.5">${renderMeasuresLine(sec.measures, effKey)}</div>` : ''}
 
-            ${isInst
+            ${showLyrics ? (isInst
               ? `<div class="rounded-xl bg-slate-950/70 border border-dashed border-slate-800 px-3 py-2 text-xs text-slate-400 font-medium">[ ${escapeHtml(sec.name || 'Solo / Instrumentaal')} ]</div>`
-              : `<textarea id="sbSecLyrics-${idx}" rows="3" oninput="sbUpdateSection(${idx}, 'lyrics', this.value)" placeholder="Songtekst..." class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '')}</textarea>`}
+              : (state.meezang
+                  ? `<div class="rounded-xl bg-slate-950/60 border border-slate-800/80 p-3 text-slate-100 leading-relaxed whitespace-pre-wrap" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '')}</div>`
+                  : `<textarea id="sbSecLyrics-${idx}" rows="3" oninput="sbUpdateSection(${idx}, 'lyrics', this.value)" placeholder="Songtekst..." class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500" style="font-size:${state.fontSize}px">${escapeHtml(sec.lyrics || '')}</textarea>`
+                )
+            ) : ''}
           </div>`;
       }).join('');
+    }
+
+    function sbToggleMeezang() {
+      state.meezang = !state.meezang;
+      document.getElementById('appShell').classList.toggle('meezang', state.meezang);
+      document.getElementById('btnMeezang').textContent = state.meezang ? 'Sluit Meezang' : 'Meezang-modus';
+      sbRenderDetail();
+    }
+
+    function sbToggleOverview() {
+      const box = document.getElementById('sbOverviewBox');
+      const open = box.classList.toggle('hidden') === false;
+      if (open) sbRenderOverview();
+    }
+
+    function sbRenderOverview() {
+      const statusFilter = document.getElementById('sbOverviewStatusFilter')?.value || 'all';
+      const sortBy = document.getElementById('sbOverviewSort')?.value || 'title';
+      let list = state.songs.filter(s => statusFilter === 'all' || (s.status || 'Uitzoeken') === statusFilter);
+      list.sort((a, b) => {
+        if (sortBy === 'artist') return (a.artist || '').localeCompare(b.artist || '');
+        if (sortBy === 'status') return (a.status || '').localeCompare(b.status || '');
+        return (a.title || '').localeCompare(b.title || '');
+      });
+      document.getElementById('sbOverviewBody').innerHTML = list.map(s => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2 pr-3 font-semibold text-white">${escapeHtml(s.title)}</td>
+          <td class="py-2 pr-3 text-slate-300">${escapeHtml(s.artist || '-')}</td>
+          <td class="py-2 pr-3 text-slate-400">${escapeHtml(s.status || 'Uitzoeken')}</td>
+          <td class="py-2 pr-3 text-indigo-300 font-bold">${escapeHtml(s.key)}</td>
+          <td class="py-2 pr-3 text-slate-300">${s.bpm || 100}</td>
+          <td class="py-2 text-right"><button onclick="sbSelectSong('${s.id}');sbToggleOverview()" class="px-2 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 cursor-pointer">Open</button></td>
+        </tr>`).join('') || `<tr><td colspan="6" class="py-4 text-center text-slate-500">Geen liedjes met deze filter.</td></tr>`;
     }
 
     function sbToggleMeezang() {
