@@ -265,7 +265,7 @@
               <h3 class="text-sm font-bold text-white">Akkoordenschema (Links)</h3>
               <span class="text-[11px] text-slate-400">`[Verse]` • `//` of `|` • `1/3` slash • `%`</span>
             </div>
-            <textarea id="fSchema" rows="12" oninput="saveActiveField('schema', this.value)" placeholder="[Verse]&#10;1 | 5 | 6m | 4&#10;&#10;[Chorus]&#10;4 | 5 | 1 | %"
+         <textarea id="fSchema" rows="12" oninput="onSchemaInput(this)" placeholder="[Verse]&#10;1 | 5 | 6m | 4&#10;&#10;[Chorus]&#10;4 | 5 | 1 | %"
               class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs mono text-amber-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
 
             <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-1">
@@ -310,7 +310,7 @@
             <div><span class="text-amber-300">{5/7}</span> akkoord</div>
           </div>
 
-          <textarea id="fRiffs" rows="6" oninput="saveActiveField('riffs', this.value)"
+          <textarea id="fRiffs" rows="6" oninput="onRiffInput(this)"
             placeholder="{1}         {5/7}   {1}&#10;| 1 2 3 1 | (56)(54) 3 1 ||&#10;| 1 5, 1 - ||"
             class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs mono text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500 whitespace-pre"></textarea>
 
@@ -495,6 +495,30 @@
 
     function getActiveSong() {
       return songs.find(s => s.id === activeSongId) || null;
+    }
+
+    function onRiffInput(el) {
+      if (el.value.includes('//')) {
+        const start = el.selectionStart;
+        const before = el.value.slice(0, start);
+        const removed = (before.match(/\/\//g) || []).length;
+        el.value = el.value.replace(/\/\//g, '|');
+        const newPos = Math.max(0, start - removed);
+        el.setSelectionRange(newPos, newPos);
+      }
+      saveActiveField('riffs', el.value);
+    }
+
+    function onSchemaInput(el) {
+      if (el.value.includes('//')) {
+        const start = el.selectionStart;
+        const before = el.value.slice(0, start);
+        const removed = (before.match(/\/\//g) || []).length;
+        el.value = el.value.replace(/\/\//g, '|');
+        const newPos = Math.max(0, start - removed);
+        el.setSelectionRange(newPos, newPos);
+      }
+      saveActiveField('schema', el.value);
     }
 
     function saveActiveField(field, value) {
