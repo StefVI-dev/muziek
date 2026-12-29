@@ -261,9 +261,14 @@
         <div class="edit-only grid grid-cols-1 lg:grid-cols-2 gap-4">
           <!-- Links: Akkoordenschema -->
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col">
-            <div class="flex items-center justify-between">
-              <h3 class="text-sm font-bold text-white">Akkoordenschema (Links)</h3>
-              <span class="text-[11px] text-slate-400">`[Verse]` • `/` of `|` • `%` herhaling</span>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-white">Integrale Songtekst (Rechts)</h3>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-slate-400 hidden sm:inline">Gebruik `[Verse]`, `[Chorus]`</span>
+                <button onclick="searchLyricsOnline()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-indigo-300 cursor-pointer" title="Zoek songtekst op Google">
+                  🔍 Zoek tekst
+                </button>
+              </div>
             </div>
             <textarea id="fSchema" rows="12" oninput="saveActiveField('schema', this.value)" placeholder="[Verse]&#10;1 | 5 | 6m | 4&#10;&#10;[Chorus]&#10;4 | 5 | 1 | %"
               class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs mono text-amber-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
@@ -988,6 +993,14 @@
         console.error(e);
         showToast('Fout bij Drive Sync');
       }
+    }
+
+    function searchLyricsOnline() {
+      const song = getActiveSong();
+      if (!song) return;
+      const q = `${song.artist || ''} ${song.title || ''} lyrics`.trim();
+      if (!song.title) return showToast('Vul eerst een titel in');
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank', 'noopener');
     }
 
     function exportJson() {
