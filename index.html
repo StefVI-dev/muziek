@@ -286,13 +286,39 @@
               class="w-full flex-1 rounded-xl bg-slate-950 border border-slate-800 p-3 text-sm text-slate-100 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
           </div>
         </div>
-        <!-- Onderaan: Melodie & Riffs -->
-        <div class="edit-only bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
-          <h3 class="text-sm font-bold text-white">Melodie &amp; Riffs</h3>
-          <textarea id="fRiffs" rows="4" oninput="saveActiveField('riffs', this.value)" placeholder="Noteer hier intro-riffs, tabs, solo-aandachtspunten of basloopjes..."
-            class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs mono text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
-        </div>
+        <!-- Onderaan: Melodie & Riffs (ASCII-Jianpu cijfernotatie) -->
+        <div class="edit-only bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white">Melodie &amp; Riffs</h3>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400 hidden sm:inline">Cijfers: 1–7 • 0 rust • ' / , octaaf • ( ) [ ] • {1}</span>
+              <button type="button" onclick="document.getElementById('riffLegend').classList.toggle('hidden')"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-indigo-300 cursor-pointer">
+                ? Notatie
+              </button>
+            </div>
+          </div>
 
+          <div id="riffLegend" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] text-slate-300 grid grid-cols-2 sm:grid-cols-4 gap-2 mono">
+            <div><span class="text-amber-300">1–7</span> toontrappen</div>
+            <div><span class="text-amber-300">0</span> rust (1 tel)</div>
+            <div><span class="text-amber-300">1'</span> / <span class="text-amber-300">5,</span> octaaf ±</div>
+            <div><span class="text-amber-300">#4</span> / <span class="text-amber-300">b7</span> kruis/mol</div>
+            <div><span class="text-amber-300">5 -</span> verlengen</div>
+            <div><span class="text-amber-300">(56)</span> achtsten</div>
+            <div><span class="text-amber-300">[1234]</span> zestienden</div>
+            <div><span class="text-amber-300">{5/7}</span> akkoord</div>
+          </div>
+
+          <textarea id="fRiffs" rows="6" oninput="saveActiveField('riffs', this.value)"
+            placeholder="{1}         {5/7}   {1}&#10;| 1 2 3 1 | (56)(54) 3 1 ||&#10;| 1 5, 1 - ||"
+            class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs mono text-slate-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500 whitespace-pre"></textarea>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-1">
+            <div class="text-[11px] font-semibold text-indigo-300">Live vertaling (echte noten &amp; akkoorden in speelvorm):</div>
+            <pre id="translatedRiffs" class="text-xs mono text-slate-200 whitespace-pre overflow-x-auto leading-relaxed"></pre>
+          </div>
+        </div>
       </section>
     </main>
   </div>
@@ -478,7 +504,7 @@
       song.lastModified = Date.now();
       saveLocalSongs();
       if (field === 'title' || field === 'artist' || field === 'status') renderSidebar();
-      if (['key', 'capo', 'transpose', 'schema', 'lyrics'].includes(field)) {
+      if (['key', 'capo', 'transpose', 'schema', 'lyrics','riffs'].includes(field)) {
         updateKeyLabelsAndTranslation();
         if (meezangOn) renderMeezang();
       }
@@ -542,8 +568,24 @@ function translateToken(token, targetKey) {
       document.getElementById('lblSoundingKey').textContent = soundingKey;
       document.getElementById('lblShapeKey').textContent = shapeKey;
       document.getElementById('translatedChords').textContent = translateSchema(song.schema, shapeKey);
+      const rOut = document.getElementById('translatedRiffs');
+      if (rOut) rOut.textContent = translateRiffText(song.riffs || '', shapeKey);
     }
 
+    // Vertaalt ASCII-Jianpu cijfernotatie & {akkoorden} naar echte noten/akkoorden
+    function translateRiffText(text, targetKey) {
+      if (!text) return '';
+      return text.split('\n').map(line => {
+        // 1. Vertaal eerst akkoorden tussen accolades {1} of {5/7}
+        let out = line.replace(/\{([^}]+)\}/g, (_, chord) => '{' + translateToken(chord, targetKey) + '}');
+        // 2. Vertaal losse melodiecijfers (met optioneel #/b en octaaf '/,)
+        out = out.replace(/(?<![A-Za-z0-9#b])([#b]?)([1-7])(['’,]*)/g, (_, acc, deg, oct) => {
+          const note = translateToken(acc + deg, targetKey);
+          return note + (oct || '');
+        });
+        return out;
+      }).join('\n');
+    }
     function playChordPreview() {
       const song = getActiveSong();
       if (!song) return;
