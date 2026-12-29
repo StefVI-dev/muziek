@@ -779,6 +779,11 @@ function translateToken(token, targetKey) {
       document.body.classList.toggle('meezang-active', meezangOn);
       document.getElementById('meezangBar').classList.toggle('hidden', !meezangOn);
       document.getElementById('meezangContent').classList.toggle('hidden', !meezangOn);
+      const btn = document.getElementById('btnMeezang');
+      btn.classList.toggle('bg-rose-600', meezangOn);
+      btn.classList.toggle('hover:bg-rose-500', meezangOn);
+      btn.classList.toggle('bg-emerald-700', !meezangOn);
+      btn.classList.toggle('hover:bg-emerald-600', !meezangOn);
       if (meezangOn) {
         document.getElementById('viewOverview').classList.add('hidden');
         document.getElementById('viewEditor').classList.remove('hidden');
