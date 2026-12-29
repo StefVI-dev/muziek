@@ -549,14 +549,15 @@ function translateToken(token, targetKey) {
         let lastChord = '';
         return parts.map(p => {
           const trimmed = p.trim();
-          if (trimmed === '%') return lastChord ? lastChord : '%';
-          const words = trimmed.split(/\s+/).map(w => {
-            const tr = translateToken(w, targetKey);
-            if (tr && tr !== '%') lastChord = tr;
+          if (trimmed === '%') return lastChord ? ' ' + lastChord + ' ' : ' % ';
+          // Vertaal akkoorden ook binnen ( ... ), [ ... ] en naast - / 0 / .
+          const converted = p.replace(/([b#]?[1-7][A-Za-z0-9#b]*\/[b#]?[1-7][A-Za-z0-9#b]*|[b#]?[1-7][A-Za-z0-9#b]*)/g, match => {
+            const tr = translateToken(match, targetKey);
+            if (tr) lastChord = tr;
             return tr;
           });
-          return ' ' + words.join(' ') + ' ';
-        }).join('|').trim();
+          return converted;
+        }).join('|');
       }).join('\n');
     }
 
