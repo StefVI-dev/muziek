@@ -263,7 +263,7 @@
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-bold text-white">Akkoordenschema (Links)</h3>
-              <span class="text-[11px] text-slate-400">`[Verse]` • `/` of `|` • `%` herhaling</span>
+              <span class="text-[11px] text-slate-400">`[Verse]` • `//` of `|` • `1/3` slash • `%`</span>
             </div>
             <textarea id="fSchema" rows="12" oninput="saveActiveField('schema', this.value)" placeholder="[Verse]&#10;1 | 5 | 6m | 4&#10;&#10;[Chorus]&#10;4 | 5 | 1 | %"
               class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 text-xs mono text-amber-200 leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
@@ -492,10 +492,13 @@
       const idx = (base + semitones + 120) % 12;
       return FLAT_KEYS.has(baseKey) ? FLAT_NOTES[idx] : SHARP_NOTES[idx];
     }
-
-    function translateToken(token, targetKey) {
+function translateToken(token, targetKey) {
       const clean = token.trim();
       if (!clean) return '';
+      // Ondersteun slash-akkoorden zoals 1/3, 5/7, 4/1, of D/F#
+      if (clean.includes('/')) {
+        return clean.split('/').map(part => translateToken(part, targetKey)).join('/');
+      }
       const m = clean.match(/^([b#]?)([1-7])(.*)$/);
       if (!m) return clean;
       const acc = m[1];
@@ -515,7 +518,7 @@
       return lines.map(line => {
         const t = line.trim();
         if (!t || /^\[.*\]$/.test(t)) return line;
-        const normalized = line.replace(/\//g, '|');
+        const normalized = line.replace(/\/\//g, '|');
         const parts = normalized.split('|');
         let lastChord = '';
         return parts.map(p => {
@@ -619,7 +622,7 @@
     function createNewSong() {
       const s = normalizeSong({
         id: 'song_' + Date.now(),
-        title: 'Nieuw liedje',
+        title: '',
         artist: '',
         status: 'Uitzoeken',
         key: 'C',
@@ -628,6 +631,9 @@
       songs.unshift(s);
       saveLocalSongs();
       openSong(s.id);
+      const tInput = document.getElementById('fTitle');
+      tInput.value = '';
+      tInput.focus();
     }
 
     function deleteActiveSong() {
