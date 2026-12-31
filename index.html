@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="nl">
 <head>
   <meta charset="UTF-8" />
@@ -525,8 +525,10 @@
         val = val.replace(/\/\//g, '|');
       }
 
-      // Alles buiten [ ... ] wordt kleine letters; alles tussen [ ] behoudt hoofdletters
-      val = lowerOutsideBrackets(val);
+      // Zet letters buiten [ ... ] om naar kleine letters; wat tussen [ ] staat behoudt hoofdletters
+      val = val.split(/(\[[^\]]*\])/g).map(part =>
+        part.startsWith('[') && part.endsWith(']') ? part : part.toLowerCase()
+      ).join('');
 
       if (val !== el.value) {
         el.value = val;
@@ -541,9 +543,21 @@
       return str.replace(/[0-9]/g, d => SUP_MAP[d] || d);
     }
 
-    // Alles buiten [ ... ] wordt kleine letters; alles tussen [ ] behoudt hoofdletters
-      val = lowerOutsideBrackets(val);
+    function onSchemaInput(el) {
+      const start = el.selectionStart;
+      let val = el.value;
+      let removed = 0;
 
+      if (val.includes('//')) {
+        const before = val.slice(0, start);
+        removed = (before.match(/\/\//g) || []).length;
+        val = val.replace(/\/\//g, '|');
+      }
+
+     // Zet letters buiten [ ... ] om naar kleine letters; wat tussen [ ] staat behoudt hoofdletters
+      val = val.split(/(\[[^\]]*\])/g).map(part =>
+        part.startsWith('[') && part.endsWith(']') ? part : part.toLowerCase()
+      ).join('');
       // Zet het tweede cijfer direct na een akkoordcijfer (bv. 57 → 5⁷, 27 → 2⁷) om naar echt superscript
       const updated = val.replace(/([1-7])(11|13|[245679])/g, (_, root, ext) => root + toSupDigits(ext));
 
@@ -554,6 +568,7 @@
       }
       saveActiveField('schema', el.value);
     }
+
     function saveActiveField(field, value) {
       const song = getActiveSong();
       if (!song) return;
