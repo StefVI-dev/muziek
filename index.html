@@ -542,6 +542,9 @@
         val = val.replace(/\/\//g, '|');
       }
 
+      // Zet hoofdletters op akkoordregels (buiten [Verse] e.d.) om naar kleine letters
+      val = val.split('\n').map(line => /^\[.*\]$/.test(line.trim()) ? line : line.toLowerCase()).join('\n');
+
       // Zet het tweede cijfer direct na een akkoordcijfer (bv. 57 → 5⁷, 27 → 2⁷) om naar echt superscript
       const updated = val.replace(/([1-7])(11|13|[245679])/g, (_, root, ext) => root + toSupDigits(ext));
 
@@ -863,7 +866,8 @@ function translateToken(token, targetKey) {
       lCol.style.fontSize = mzFontSize + 'px';
 
       const useNumbers = notation === 'numbers';
-      cText.innerHTML = formatChordSup(useNumbers ? (song.schema || '') : translateSchema(song.schema, shapeKey));
+      const numbersLower = (song.schema || '').split('\n').map(line => /^\[.*\]$/.test(line.trim()) ? line : line.toLowerCase()).join('\n');
+      cText.innerHTML = formatChordSup(useNumbers ? numbersLower : translateSchema(song.schema, shapeKey));
 
       const hasRiffs = Boolean((song.riffs || '').trim());
       rWrap.classList.toggle('hidden', !hasRiffs);
