@@ -609,7 +609,7 @@ function translateToken(token, targetKey) {
       const shapeKey = getShiftedKey(soundingKey, -song.capo);
       document.getElementById('lblSoundingKey').textContent = soundingKey;
       document.getElementById('lblShapeKey').textContent = shapeKey;
-      document.getElementById('translatedChords').textContent = translateSchema(song.schema, shapeKey);
+      document.getElementById('translatedChords').innerHTML = formatChordSup(translateSchema(song.schema, shapeKey));
       const rOut = document.getElementById('translatedRiffs');
       if (rOut) rOut.textContent = translateRiffText(song.riffs || '', shapeKey);
     }
@@ -848,7 +848,7 @@ function translateToken(token, targetKey) {
       lCol.style.fontSize = mzFontSize + 'px';
 
       const useNumbers = notation === 'numbers';
-      cText.textContent = useNumbers ? (song.schema || '') : translateSchema(song.schema, shapeKey);
+      cText.innerHTML = formatChordSup(useNumbers ? (song.schema || '') : translateSchema(song.schema, shapeKey));
 
       const hasRiffs = Boolean((song.riffs || '').trim());
       rWrap.classList.toggle('hidden', !hasRiffs);
@@ -1144,6 +1144,11 @@ function translateToken(token, targetKey) {
       el.classList.remove('hidden');
       clearTimeout(el._t);
       el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // Zet het tweede cijfer alléén in superscript wanneer twee cijfers direct achter elkaar staan (bv. 57 → 5⁷, 27 → 2⁷)
+    function formatChordSup(text) {
+      return esc(text).replace(/([1-7])(11|13|[245679])/g, '$1<sup>$2</sup>');
     }
 
     function esc(s) {
