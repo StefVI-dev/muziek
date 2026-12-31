@@ -515,11 +515,23 @@
     }
 
     function onRiffInput(el) {
-      if (el.value.includes('//')) {
-        const start = el.selectionStart;
-        const before = el.value.slice(0, start);
-        const removed = (before.match(/\/\//g) || []).length;
-        el.value = el.value.replace(/\/\//g, '|');
+      const start = el.selectionStart;
+      let val = el.value;
+      let removed = 0;
+
+      if (val.includes('//')) {
+        const before = val.slice(0, start);
+        removed = (before.match(/\/\//g) || []).length;
+        val = val.replace(/\/\//g, '|');
+      }
+
+      // Zet letters buiten [ ... ] om naar kleine letters; wat tussen [ ] staat behoudt hoofdletters
+      val = val.split(/(\[[^\]]*\])/g).map(part =>
+        part.startsWith('[') && part.endsWith(']') ? part : part.toLowerCase()
+      ).join('');
+
+      if (val !== el.value) {
+        el.value = val;
         const newPos = Math.max(0, start - removed);
         el.setSelectionRange(newPos, newPos);
       }
@@ -876,7 +888,10 @@ function translateToken(token, targetKey) {
       const hasRiffs = Boolean((song.riffs || '').trim());
       rWrap.classList.toggle('hidden', !hasRiffs);
       if (hasRiffs) {
-        rText.textContent = useNumbers ? song.riffs : translateRiffText(song.riffs, shapeKey);
+        const riffNumbersFmt = (song.riffs || '').split(/(\[[^\]]*\])/g).map(part =>
+          part.startsWith('[') && part.endsWith(']') ? part : part.toLowerCase()
+        ).join('');
+        rText.textContent = useNumbers ? riffNumbersFmt : translateRiffText(song.riffs, shapeKey);
       }
 
       lCol.textContent = song.lyrics;
