@@ -526,12 +526,27 @@
       saveActiveField('riffs', el.value);
     }
 
+    const SUP_MAP = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+    function toSupDigits(str) {
+      return str.replace(/[0-9]/g, d => SUP_MAP[d] || d);
+    }
+
     function onSchemaInput(el) {
-      if (el.value.includes('//')) {
-        const start = el.selectionStart;
-        const before = el.value.slice(0, start);
-        const removed = (before.match(/\/\//g) || []).length;
-        el.value = el.value.replace(/\/\//g, '|');
+      const start = el.selectionStart;
+      let val = el.value;
+      let removed = 0;
+
+      if (val.includes('//')) {
+        const before = val.slice(0, start);
+        removed = (before.match(/\/\//g) || []).length;
+        val = val.replace(/\/\//g, '|');
+      }
+
+      // Zet het tweede cijfer direct na een akkoordcijfer (bv. 57 → 5⁷, 27 → 2⁷) om naar echt superscript
+      const updated = val.replace(/([1-7])(11|13|[245679])/g, (_, root, ext) => root + toSupDigits(ext));
+
+      if (updated !== el.value) {
+        el.value = updated;
         const newPos = Math.max(0, start - removed);
         el.setSelectionRange(newPos, newPos);
       }
